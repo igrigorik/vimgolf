@@ -44,6 +44,8 @@ class ChallengesController < ApplicationController
 
     respond_to do |format|
       format.json do
+        request.session_options[:skip] = true
+        expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
         if stale?(challenge, public: true)
           render json: json_show(challenge)
         end

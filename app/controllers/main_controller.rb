@@ -20,9 +20,11 @@ class MainController < ApplicationController
   end
 
   def feed
+    request.session_options[:skip] = true
     @challenges = Challenge.for_listing.limit(15).to_a
     last_modified = @challenges.filter_map(&:updated_at).max
 
+    expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
     if stale?(etag: @challenges, last_modified: last_modified, public: true)
       respond_to do |format|
         format.rss { render layout: false }

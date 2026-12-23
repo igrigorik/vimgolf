@@ -185,5 +185,20 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       get "/up"
       expect(response).to have_http_status(:ok)
     end
+
+    it "sets public edge-cache headers without cookies on /feed.rss and /challenges/:id.json" do
+      challenge = create(:challenge)
+
+      get "/feed.rss"
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("public", "max-age=60", "s-maxage=300")
+      expect(response.headers["Set-Cookie"]).to be_nil
+
+      get challenge_path(challenge.urlkey, format: :json)
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("public", "max-age=60", "s-maxage=300")
+      expect(response.headers["Set-Cookie"]).to be_nil
+      expect(response.headers["ETag"]).to be_present
+    end
   end
 end

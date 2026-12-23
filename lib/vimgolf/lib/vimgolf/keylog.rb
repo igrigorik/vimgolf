@@ -21,23 +21,67 @@ module VimGolf
     def each
       scanner = StringScanner.new(@input)
 
+      while (code = read_key(scanner))
+        yield code
+      end
+    end
+
+    private
+
+    def read_key(scanner)
       # A Vim keycode is either a single byte, or a 3-byte sequence starting
       # with 0x80.
       while (c = scanner.get_byte)
         n = c.ord
         if n == 0x80
-          b2, b3 = scanner.get_byte, scanner.get_byte
+          b2 = scanner.get_byte
+          b3 = scanner.get_byte
+          return nil if b2.nil? || b3.nil?
+
+          if b2 == "\xfc"
+            prefix = modifier_prefix(b3.ord)
+            return combine_modifier(prefix, read_key(scanner)) if prefix
+          end
+
           if b2 == "\xfd" && b3 >= "\x38" && @time.between?(*NO_SNIFF_DATE_RANGE)
             # Should we account for KE_SNIFF removal?
             b3 = (b3.ord + 1).chr
           end
-          code = KC_MBYTE[b2+b3]
-          yield code if code # ignore "nil" keystrokes (like window focus)
+
+          code = KC_MBYTE[b2 + b3]
+          return code if code # ignore "nil" keystrokes (like window focus / OSC)
         else
-          yield KC_1BYTE[n]
+          return KC_1BYTE[n]
         end
       end
+
+      nil
     end
+
+    def modifier_prefix(mod)
+      parts = []
+      parts << "M-" unless (mod & 0x10).zero?
+      parts << "C-" unless (mod & 0x04).zero?
+      parts << "A-" unless (mod & 0x08).zero?
+      parts << "S-" unless (mod & 0x02).zero?
+      parts << "D-" unless (mod & 0x80).zero?
+      case mod & 0x60
+      when 0x20 then parts << "2-"
+      when 0x40 then parts << "3-"
+      when 0x60 then parts << "4-"
+      end
+      parts.empty? ? nil : parts.join
+    end
+
+    def combine_modifier(prefix, next_key)
+      return "<#{prefix}>" if next_key.nil?
+      return "<#{prefix}Space>" if next_key == " "
+      return "<#{prefix}#{next_key[1..-2]}>" if next_key.start_with?("<") && next_key.end_with?(">")
+
+      "<#{prefix}#{next_key}>"
+    end
+
+    public
 
     # Quick lookup array for single-byte keycodes
     KC_1BYTE = []
@@ -124,23 +168,8 @@ module VimGolf
       # This is how you escape literal 0x80
       "\xfeX" => "<0x80>",
 
-      # These rarely-used modifiers should be combined with the next
-      # stroke (like <S-Space>), but let's put them here for now
-      "\xfc\x02" => "<S->",
-      "\xfc\x04" => "<C->",
-      "\xfc\x06" => "<C-S->",
-      "\xfc\x08" => "<A->",
-      "\xfc\x0a" => "<A-S->",
-      "\xfc\x0c" => "<C-A>",
-      "\xfc\x0e" => "<C-A-S->",
-      "\xfc\x10" => "<M->",
-      "\xfc\x12" => "<M-S->",
-      "\xfc\x14" => "<M-C->",
-      "\xfc\x16" => "<M-C-S->",
-      "\xfc\x18" => "<M-A->",
-      "\xfc\x1a" => "<M-A-S->",
-      "\xfc\x1c" => "<M-C-A>",
-      "\xfc\x1e" => "<M-C-A-S->",
+      # 0x80 0xfc modifier prefixes are combined dynamically with the next keystroke
+      # in read_key/modifier_prefix/combine_modifier.
 
       # KS_EXTRA keycodes (starting with 0x80 0xfd) are defined by an enum in
       # Vim's keymap.h. Sometimes, a new Vim adds or removes a keycode, which
@@ -264,9 +293,14 @@ module VimGolf
       "\xfd\x60" => nil, # 7.2 Focus Gained compat
       "\xfd\x61" => nil, # Focus Gained (GVIM) (>7.4.1433)
       "\xfd\x62" => nil, # Focus Gained (GVIM)
-      "\xfd\x63" => nil, # Focus Lost (GVIM)
-
-      "\xfd\x6d" => nil, # Ignore <OSC>
+      "\xfd\x63" => nil,      # Focus Lost (GVIM)
+      "\xfd\x64" => nil,      # KE_MOUSEMOVE (passive mouse hover)
+      "\xfd\x65" => nil,      # KE_MOUSEMOVE_XY (passive mouse hover w/ coords)
+      "\xfd\x66" => nil,      # KE_CANCEL (internal vgetc return)
+      "\xfd\x69" => "<S-BS>", # KE_S_BS (Shift + Backspace)
+      "\xfd\x6b" => "<Esc>",  # KE_ESC (K_ESC / modifyOtherKeys Escape)
+      "\xfd\x6d" => nil,      # KE_OSC (finished OSC sequence)
+      "\xfd\x6e" => nil,      # KE_COMPLETE_DELAY (autocompletedelay expired)
     })
   end
 end

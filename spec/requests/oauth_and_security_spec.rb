@@ -200,5 +200,29 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       expect(response.headers["Set-Cookie"]).to be_nil
       expect(response.headers["ETag"]).to be_present
     end
+
+    it "scores Vim 9.x pseudo-keys and combined modifiers accurately on POST /entry.json" do
+      user = create(:user)
+      challenge = create(:challenge, user: user)
+      raw_keylog = "\x80\xfd\x6d\x80\xfc\x04V\x80\xfd\x6bZZ".b
+
+      form_body = URI.encode_www_form(
+        "challenge_id" => challenge.urlkey,
+        "apikey" => user.key,
+        "entry" => raw_keylog
+      )
+
+      post "/entry.json",
+           params: form_body,
+           headers: {
+             "CONTENT_TYPE" => "application/x-www-form-urlencoded",
+             "HTTP_ACCEPT" => "application/json"
+           }
+
+      expect(response).to have_http_status(:ok)
+      saved = Entry.last
+      expect(saved.score).to eq(4)
+      expect(VimGolf::Keylog.new(saved.script).to_s).to eq("<C-V><Esc>ZZ")
+    end
   end
 end

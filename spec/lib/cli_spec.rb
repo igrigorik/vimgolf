@@ -46,7 +46,7 @@ describe VimGolf do
     ClimateControl.modify HOME: '/home/myuser' do
       VimGolf::CLI.initialize_ui
       expect(VimGolf.ui).to receive(:ask)
-        .with("\nPaste your VimGolf key:")
+        .with("Paste your VimGolf key:")
         .and_return('abcdefghijklmnopqrstuvwxyz012345')
       expect(FileUtils).to receive(:mkdir_p).with('/home/myuser/.vimgolf')
       expect(FileUtils).to receive(:mkdir_p).with('/home/myuser/.vimgolf/put')
@@ -64,7 +64,7 @@ describe VimGolf do
     ClimateControl.modify HOME: '/home/myuser' do
       VimGolf::CLI.initialize_ui
       expect(VimGolf.ui).to receive(:ask)
-        .with("\nPaste your VimGolf key:")
+        .with("Paste your VimGolf key:")
         .and_return('bogus-key')
 
       out = capture_stdout and_stderr: true do

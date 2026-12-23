@@ -1,0 +1,9 @@
+<h5>Created by: <%= profile_link(show_challenge.user) %>
+    <span style="float:right">
+        <%= link_to "Share", "https://twitter.com/intent/tweet?text=#{ERB::Util.url_encode("awesome VimGolf challenge: #{show_challenge.title}")}&url=#{ERB::Util.url_encode(current_url)}", target: "_blank", rel: "noopener" %>
+    </span>
+</h5>
+
+<h2 style="padding-bottom:1em; border-bottom: 1px dotted;">
+    <b class="stat"><%= show_challenge.count_uniq_users %></b> active golfers, <b class="stat"><%= show_challenge.count_entries %></b> entries
+</h2>

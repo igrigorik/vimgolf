@@ -1,0 +1,120 @@
+#nav li {
+  font-size:1.2em;
+}
+
+pre.terminal {
+  border-radius: 10px;
+  border: 0px solid #000;
+  background-color: #000;
+  color: #65B042;
+}
+
+pre.terminal .shell { color: #fff; }
+
+.terminal a, .terminal a:visited { color: green; }
+
+img.user,
+svg.user {
+  float:left;
+  margin-right:1em;
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+h5.challenge {
+  margin:0;
+}
+
+pre#diff {
+  display: none;
+}
+
+b.stat {
+  color: #529000;
+}
+
+a.anchor {
+  border-bottom: 1px dotted;
+}
+
+a:visited {
+  color: #000066;
+}
+
+.comment {
+  padding:0.5em 0 0 0; margin:0;
+}
+
+.action {
+  background: #f6f6f6;
+  border-radius: 4px;
+  border: 1px solid #cccccc;
+  color: #1c94c4;
+  cursor: pointer;
+  font-family: Trebuchet MS, Tahoma, Verdana, Arial, sans-serif;
+  font-size: 1.1em;
+  font-weight: bold;
+  margin-right: .1em;
+  zoom: 1;
+  padding: .4em 1em;
+}
+
+.action:hover {
+  border: 1px solid #fbcb09;
+  background: #fdf5ce;
+  text-decoration: none;
+}
+
+.action.delete {
+  color: #990000;
+}
+
+.action.comment-button:hover {
+  color: #c77405;
+}
+
+.comments{
+  display: none;
+}
+
+.comments .delete{
+  float: right;
+}
+
+.comments .comment-button{
+  float: left;
+}
+
+span.entry-script {
+  color: #990000;
+  font-weight: bold;
+}
+
+.inline-form {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-link-button {
+  background: none;
+  border: none;
+  color: #0000ee;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.nav-link-button:hover {
+  color: #551a8b;
+}
+
+.comments-actions {
+  margin-top: 0.5em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+

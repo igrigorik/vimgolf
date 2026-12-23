@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>VimGolf: Latest Challenges</title>
+    <description>Real Vim ninjas count every keystroke - do you?</description>
+    <link>https://www.vimgolf.com/</link>
+<% @challenges.each do |challenge| %>
+    <item>
+      <title><%= challenge.title %></title>
+      <description><%= challenge.description %></description>
+      <pubDate><%= challenge.created_at.to_fs(:rfc822) %></pubDate>
+      <link><%= challenge_url(challenge) %></link>
+      <guid><%= challenge_url(challenge) %></guid>
+    </item>
+<% end %>
+  </channel>
+</rss>

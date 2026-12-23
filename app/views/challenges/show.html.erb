@@ -1,0 +1,56 @@
+<% challenge_id(@show_challenge) %>
+
+<div class="grid_7">
+    <h3><b><%= @show_challenge.title %></b></h3>
+
+  <%= render partial: "shared/challenge_description", locals: { show_challenge: @show_challenge } %>
+
+    <h3>Solutions</h3>
+    <p><b>The best way to learn is to practice</b>. Below, you will find some of the solutions other golfers have entered. To unlock higher ranked solutions, submit your own entry which does as well or better than the solutions you can currently see - climb the ladder!</p>
+
+    <p>Check out <a href="/about#resources"> these helpful resources</a> to improve your Vim skills... <em>Game on.</em></p>
+
+<% if !current_user %>
+    <div class="note clearfix">Unlock <b><%= @submissions.count_remaining %></b> remaining solutions by <b><%= link_to "signing in", "/login" %></b> and submitting your own entry</div>
+  <% elsif @submissions.count_remaining > 0 %>
+    <div class="note clearfix">Unlock <b><%= @submissions.count_remaining %></b> remaining solutions by submitting a higher ranked entry</div>
+<% end %>
+
+  <%= render partial: "shared/submissions", locals: { submissions: @submissions } %>
+
+<%= paginate @submissions.paginated, inner_window: 20, param_name: :submissions_page %>
+
+</div>
+
+<div class="grid_5">
+  <%= render partial: "shared/challenge_credits", locals: { show_challenge: @show_challenge } %>
+
+    <% if @show_challenge.owner?(current_user) %>
+        <div class="error clearfix">
+            <%= button_to "Delete Challenge", { action: "destroy", id: @show_challenge.urlkey }, method: :delete, class: "delete action" %>
+        </div>
+    <% end %>
+
+    <% if @leaderboard.empty? %>
+        <h5>No competitors yet.. <em>be the first!</em></h5>
+
+    <% else %>
+        <h5>Leaderboard <em>(lowest score wins):</em></h5>
+        <% cache [@show_challenge, "leaderboard", @leaderboard.page] do %>
+          <% @leaderboard.each do |entry, user, position| %>
+              <div class="notice clearfix">
+                  <%= twitter_avatar user.nickname %>
+                  <div style="float:right; text-align:center;font-size:2.4em"><b><%= link_to entry.score,
+                    user_challenge_path(@show_challenge.urlkey, user.nickname) %></b></div>
+
+                  <h6 style="margin-bottom:0">
+                      <a class="anchor" href="#<%= entry.id %>"><b>#<%= position %></b></a> - <%= user.name %> / <%= profile_link(user) %>
+                  </h6>
+                  <p style="margin-bottom:0"><em><%= entry.created_at.strftime("%m/%d/%Y at %I:%M%p") %></em></p>
+              </div>
+          <% end %>
+        <% end %>
+
+        <%= paginate @leaderboard.paginated, inner_window: 20, param_name: :leaderboard_page %>
+    <% end %>
+</div>

@@ -1,7 +1,7 @@
-require 'spec_helper'
+require "spec_helper"
 
 describe Challenge do
-  describe 'Validations' do
+  describe "Validations" do
     it { is_expected.to validate_presence_of(:title) }
     it { is_expected.to validate_presence_of(:description) }
 
@@ -10,100 +10,62 @@ describe Challenge do
     it { is_expected.to validate_length_of(:diff) }
   end
 
-  describe '#participator?' do
+  describe ".find_by_urlkey" do
+    let(:challenge) { create(:challenge) }
+
+    it "finds new-style 9v0 urlkeys" do
+      expect(Challenge.find_by_urlkey(challenge.urlkey)).to eq(challenge)
+    end
+
+    it "finds legacy 24-hex urlkeys" do
+      legacy = create(:challenge, legacy_urlkey: "4d19832d8ae121365c00000b")
+      expect(Challenge.find_by_urlkey("4d19832d8ae121365c00000b")).to eq(legacy)
+    end
+
+    it "returns nil for non-string, wrong-length, or nonexistent urlkeys without raising" do
+      expect(Challenge.find_by_urlkey(1)).to be_nil
+      expect(Challenge.find_by_urlkey(nil)).to be_nil
+      expect(Challenge.find_by_urlkey("short")).to be_nil
+      expect(Challenge.find_by_urlkey("9v0" + "f" * 21)).to be_nil
+      expect(Challenge.find_by_urlkey("zzzzzzzzzzzzzzzzzzzzzzzz")).to be_nil
+    end
+  end
+
+  describe "#participator?" do
     let(:owner) { create(:user) }
     let(:challenge) { create(:challenge, user: owner) }
 
-    context 'user is the challenge owner' do
-      it 'return true' do
-        expect(challenge.participator?(owner)).to be true
-      end
+    it "returns true for the challenge owner" do
+      expect(challenge.participator?(owner)).to be true
     end
 
-    context 'when user has an entry in challenge' do
-      let(:participant) { create(:user) }
-
-      before do
-        challenge.entries << build(:entry, user: participant)
-      end
-
-      it 'return true' do
-        expect(challenge.participator?(participant)).to be true
-      end
+    it "returns true when user has an entry in challenge" do
+      participant = create(:user)
+      challenge.entries << build(:entry, user: participant)
+      expect(challenge.participator?(participant)).to be true
     end
 
-    context 'when user is admin' do
-      let(:admin) { create(:user, nickname: 'igrigorik') }
-
-      it 'return true' do
-        expect(challenge.participator?(admin)).to be true
-      end
+    it "returns true when user is admin" do
+      admin = create(:user, nickname: "igrigorik")
+      expect(challenge.participator?(admin)).to be true
     end
   end
 
-  describe '#top_entries' do
-    context 'when user has more than one entry' do
-      let(:user) { create(:user) }
-      let(:challenge) { create(:challenge, user: user) }
-      let(:participant) { create(:user) }
-      let(:best_entry) { build(:entry, user: participant, score: 1) }
-      let(:another_entry) { build(:entry, user: user, score: 1) }
-
-      before do
-        challenge.entries << build(:entry, user: participant, score: 10)
-        challenge.entries << best_entry
-        challenge.entries << another_entry
-      end
-
-      it 'return most recent entry with best score per user' do
-        expect(challenge.top_entries).to match_array [another_entry, best_entry]
-      end
-    end
-  end
-
-  describe '#allowed_entries' do
+  describe "#top_entries" do
     let(:user) { create(:user) }
     let(:challenge) { create(:challenge, user: user) }
     let(:participant) { create(:user) }
-    let(:another_participant) { create(:user) }
-    let(:non_competitor) { create(:user) }
-    let(:best_entry) { build(:entry, user: participant, score: 1) }
-    let(:another_entry) { build(:entry, user: user, score: 1) }
-    let(:almost_good_entry) { build(:entry, user: participant, score: 10) }
-    let(:not_so_good_entry) { build(:entry, user: another_participant, score: 20) }
+    let(:best_entry) { build(:entry, user: participant, score: 1, created_at: Time.utc(2020, 1, 2)) }
+    let(:another_entry) { build(:entry, user: user, score: 1, created_at: Time.utc(2020, 1, 3)) }
 
     before do
-      challenge.entries << almost_good_entry
+      challenge.entries << build(:entry, user: participant, score: 10, created_at: Time.utc(2020, 1, 1))
       challenge.entries << best_entry
       challenge.entries << another_entry
-      challenge.entries << not_so_good_entry
     end
 
-    context 'when user is admin' do
-      it 'can see all top entries' do
-        allowed_entries = challenge.allowed_entries(user)
-
-        expect(allowed_entries[0]).to match_array [another_entry, best_entry, not_so_good_entry]
-        expect(allowed_entries[1]).to eq 0
-      end
-    end
-
-    context 'when user is a competitor' do
-      it 'can see all entries below her' do
-        allowed_entries = challenge.allowed_entries(another_participant)
-
-        expect(allowed_entries[0]).to match_array [another_entry, best_entry, not_so_good_entry]
-        expect(allowed_entries[1]).to eq 0
-      end
-    end
-
-    context 'when user is not a competitor' do
-      it 'can see all entries bottom 20%' do
-        allowed_entries = challenge.allowed_entries(non_competitor)
-
-        expect(allowed_entries[0]).to match_array [not_so_good_entry]
-        expect(allowed_entries[1]).to eq 2
-      end
+    it "returns the single best entry per user ordered by score, created_at, id" do
+      expect(challenge.top_entries.to_a).to eq([best_entry, another_entry])
     end
   end
 end

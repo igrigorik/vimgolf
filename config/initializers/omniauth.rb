@@ -1,4 +1,5 @@
 OmniAuth.config.allowed_request_methods = [:post]
+OmniAuth.config.full_host = ENV.fetch("APP_HOST", "https://www.vimgolf.com") if Rails.env.production?
 
 Rails.application.config.middleware.use OmniAuth::Builder do
   provider(

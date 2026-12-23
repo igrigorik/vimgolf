@@ -1,27 +1,32 @@
-# This file is copied to spec/ when you run 'rails generate rspec:install'
-require 'simplecov'
-require 'simplecov-cobertura'
-SimpleCov.start 'rails' do
+require "simplecov"
+require "simplecov-cobertura"
+SimpleCov.start "rails" do
   formatter SimpleCov::Formatter::MultiFormatter.new([
     SimpleCov::Formatter::HTMLFormatter,
     SimpleCov::Formatter::CoberturaFormatter
   ])
 end
 
-ENV["RAILS_ENV"] ||= 'test'
-require File.expand_path('../config/environment', __dir__)
-require 'rspec/rails'
-require 'capybara/cuprite'
-require 'shoulda/matchers'
+ENV["RAILS_ENV"] ||= "test"
+require File.expand_path("../config/environment", __dir__)
+require "rspec/rails"
+require "capybara/cuprite"
+require "shoulda/matchers"
 
-# Requires supporting ruby files with custom matchers and macros, etc,
-# in spec/support/ and its subdirectories.
+ActiveRecord::Migration.maintain_test_schema!
+
 Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |f| require f }
+
 Capybara.javascript_driver = :cuprite
 Capybara.register_driver(:cuprite) do |app|
-  Capybara::Cuprite::Driver.new(app, window_size: [1200, 800], timeout: 15)
+  Capybara::Cuprite::Driver.new(
+    app,
+    window_size: [1200, 800],
+    timeout: 15,
+    browser_options: { "no-sandbox": nil, "disable-dev-shm-usage": nil }
+  )
 end
-Capybara.server = :webrick
+Capybara.server = :puma, { Silent: true }
 
 Shoulda::Matchers.configure do |config|
   config.integrate do |with|
@@ -35,11 +40,14 @@ RSpec.configure do |config|
   config.infer_spec_type_from_file_location!
 
   config.before(:each) do
+    Rails.cache.clear
     Comment.delete_all
     Entry.delete_all
     Challenge.delete_all
     User.delete_all
     OmniAuth.config.mock_auth[:twitter] = nil
+    OmniAuth.config.mock_auth[:twitter2] = nil
+    OmniAuth.config.mock_auth[:github] = nil
   end
 
   config.include FactoryBot::Syntax::Methods

@@ -1,50 +1,44 @@
-# Run this way :
-# bundle exec rake db:setup
-# or
-# bundle exec rake db:setup challenges=400 users=30 entries=100
-
+# Run with:
+#   bundle exec rails db:seed challenges=40 users=30 entries=20
 params = {
-  # create n challenges
-  challenges: 0,
-  # create n users, they create challenge or entries
-  users: 0,
-  # create n entries PER challenges
-  entries: 0
-}.merge(ARGV[1..].map { |param| param.split('=') }.map { |k, v| [k.to_sym, v.to_i] }.to_h)
+  challenges: ENV.fetch("CHALLENGES", 0).to_i,
+  users: ENV.fetch("USERS", 0).to_i,
+  entries: ENV.fetch("ENTRIES", 0).to_i
+}
 
-users = []
+ARGV.each do |arg|
+  next unless arg.include?("=")
 
-params[:users].times do |i|
-  users << User.create(
+  k, v = arg.split("=", 2)
+  params[k.to_sym] = v.to_i if params.key?(k.to_sym)
+end
+
+users = params[:users].times.map do |i|
+  User.create!(
     name: Faker::Name.name,
-    nickname: "#{Faker::Internet.user_name}_#{i}",
-    image: Faker::Avatar.image,
-    uid: Faker::Number.number(digits: 5),
-    provider: 'Github',
-    created_at: Time.now,
-    updated_at: Time.now
+    nickname: "#{Faker::Internet.username}_#{i}",
+    image: "identicon",
+    uid: 10_000 + i,
+    provider: "github"
   )
 end
 
 params[:challenges].times do |i|
-  challenge = Challenge.create(
-    title: Faker::Book.title,
+  challenge = Challenge.create!(
+    title: "#{Faker::Book.title} ##{i}",
     description: "description #{i}",
-    diff: 'diff',
-    input: 'input',
-    input_type: 'input_type',
-    output: 'output',
-    output_type: 'output_type',
-    user: users.sample,
-    created_at: Time.now,
-    updated_at: Time.now
+    diff: "diff #{i}",
+    input: "input #{i}",
+    input_type: "txt",
+    output: "output #{i}",
+    output_type: "txt",
+    user: users.sample
   )
 
   params[:entries].times do |j|
-    challenge.entries.create(
+    challenge.entries.create!(
       script: "a\ra\na\r\nentries: #{j}\n\r\n",
-      created_at: Time.now,
-      updated_at: Time.now,
+      created_at: Time.now.utc - (params[:entries] - j).seconds,
       user: users.sample,
       score: Faker::Number.between(from: 2, to: 200)
     )

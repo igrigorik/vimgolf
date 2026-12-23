@@ -1,10 +1,6 @@
-require_relative '../services/show_challenge'
-require_relative '../services/leaderboard'
-require_relative '../services/submissions'
-
 class ChallengesController < ApplicationController
-
-  before_action :login, :only => [:create, :new, :destroy]
+  before_action :reject_in_read_only_mode, only: [:new, :create, :destroy]
+  before_action :login, only: [:create, :new, :destroy]
 
   def index
     redirect_to root_path
@@ -12,97 +8,85 @@ class ChallengesController < ApplicationController
 
   def new
     @challenge = Challenge.new
-    respond_to do |format|
-      format.html
-    end
   end
 
   def destroy
-    @challenge = Challenge.find_by_urlkey(params['id'])
-    @challenge.destroy if @challenge.owner?(current_user)
+    @challenge = Challenge.find_by_urlkey(params[:id])
+    @challenge.destroy if @challenge&.owner?(current_user)
+    Rails.cache.delete("global_stats")
     redirect_to root_path
   end
 
   def create
-    challenge = challenge_params
+    permitted = challenge_params
+    @challenge = Challenge.new(
+      title: permitted[:title],
+      description: permitted[:description],
+      user: current_user
+    )
+    @challenge.attach_uploaded_files(
+      input_file: permitted[:input],
+      output_file: permitted[:output],
+      diff_file: permitted[:diff]
+    )
 
-    challenge[:diff] = challenge.delete(:diff).read rescue nil
-
-    if input = challenge.delete(:input)
-      challenge[:input] = input.read rescue nil
-      challenge[:input_type] = input.original_filename.split('.').last
-    end
-
-    if output = challenge.delete(:output)
-      challenge[:output] = output.read rescue nil
-      challenge[:output_type] = output.original_filename.split('.').last
-    end
-
-    @challenge = Challenge.new(challenge)
-    @challenge.user = current_user
-
-    respond_to do |format|
-      if @challenge.save
-        format.html {
-          redirect_to(@challenge, :notice => 'Challenge was successfully created')
-        }
-      else
-        format.html { render :action => "new" }
-      end
+    if @challenge.save
+      Rails.cache.delete("global_stats")
+      redirect_to @challenge, notice: "Challenge was successfully created"
+    else
+      render :new, status: :unprocessable_entity
     end
   end
 
   def show
-    # Limit to id to avoid downloading uneccessary entries
-    challenge_id = params['id']
-    challenge = Challenge.find_by_urlkey(challenge_id) rescue nil
+    challenge = Challenge.find_by_urlkey(params[:id])
     return redirect_to root_path if challenge.nil?
 
     respond_to do |format|
-      format.json { render :json => json_show(challenge_id) }
+      format.json do
+        request.session_options[:skip] = true
+        expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+        if stale?(challenge, public: true)
+          render json: json_show(challenge)
+        end
+      end
 
-      format.html {
+      format.html do
         @show_challenge = challenge
-        @submissions = Submissions.new(current_user, challenge.urlkey, params['submissions_page'])
-        @leaderboard = Leaderboard.new(challenge, params['leaderboard_page'])
-      }
+        @submissions = Challenge::Solutions.new(challenge, current_user, params[:submissions_page])
+        @leaderboard = Challenge::Leaderboard.new(challenge, params[:leaderboard_page])
+      end
     end
   end
 
   def user
-    # Limit to id to avoid downloading uneccessary entries
-    challenge_id = params['id']
-    challenge = Challenge.find_by_urlkey(challenge_id) rescue nil
+    challenge = Challenge.find_by_urlkey(params[:id])
     return redirect_to root_path if challenge.nil?
 
-    player = User.where(nickname: params[:username]).first rescue nil
+    player = User.find_by_username(params[:username])
     return redirect_to root_path if player.nil?
 
-    @show_challenge = ShowChallenge.new(challenge.urlkey)
-    @submissions = SubmissionsPerUser.new(current_user, challenge.urlkey, player)
+    @show_challenge = challenge
+    @submissions = Challenge::PlayerSolutions.new(challenge, current_user, player)
   end
 
   private
 
   def challenge_params
-    params.require(:challenge).permit!
+    params.expect(challenge: [:title, :description, :input, :output, :diff])
   end
 
-  def json_show(challenge_id)
-    challenge = Challenge
-      .find_by_urlkey(challenge_id)
-
+  def json_show(challenge)
     {
-      'in' => {
-        'data' => challenge.input,
-        'type' => challenge.input_type
+      "in" => {
+        "data" => challenge.input,
+        "type" => challenge.input_type
       },
-      'out' => {
-        'data' => challenge.output,
-        'type' => challenge.output_type
+      "out" => {
+        "data" => challenge.output,
+        "type" => challenge.output_type
       },
-      'client' => Vimgolf::VERSION
+      "client" => Vimgolf::VERSION
     }
   end
-
 end

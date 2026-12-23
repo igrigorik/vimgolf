@@ -6,9 +6,8 @@ module VimGolf
     include Enumerable
 
     def initialize(input, time=Time.now.utc)
-      # Force encoding of solution text. Must match string literals.
-      # .force_encoding CHANGES THE ORIGINAL STRING!
-      @input = input.force_encoding(Encoding::ASCII_8BIT)
+      # Return a binary (ASCII-8BIT) copy so frozen/chilled strings are not mutated.
+      @input = input.b
       @time = time
     end
 

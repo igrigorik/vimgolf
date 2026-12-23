@@ -1,25 +1,50 @@
-class EntryValidator < ActiveModel::Validator
-  def validate(entry)
-    k = VimGolf::Keylog.new(entry.script).convert
-    entry.errors[:entry] << "Entry cannot be empty" if k.empty?
-    entry.errors[:entry] << "Entry is too large" if k.length > MAX_FILESIZE
-  end
-end
-
-class Entry < ActiveRecord::Base
-  has_many :comments, dependent: :destroy
+class Entry < ApplicationRecord
+  has_many :comments, dependent: :delete_all, inverse_of: :entry
   belongs_to :challenge, inverse_of: :entries
   belongs_to :user
 
-  validates_with EntryValidator, fields: [:script]
+  validate :validate_script
 
-  # Returns true if the given user sent an entry
+  around_create :lock_challenge_and_reconcile_on_create
+  around_destroy :lock_challenge_and_reconcile_on_destroy
+
   def self.any_owned_by?(current_user)
-    where(user_id: current_user.id).count > 0 if current_user.present?
+    current_user.present? && exists?(user_id: current_user.id)
   end
 
-  # Returns true is an entry was created by given user
   def owned_by?(current_user)
     current_user && user_id == current_user.id
+  end
+
+  def keystrokes
+    VimGolf::Keylog.new(script.to_s.b, created_at)
+  end
+
+  private
+
+  def validate_script
+    raw = script.to_s.b
+    keylog = VimGolf::Keylog.new(raw).convert
+    errors.add(:entry, "Entry cannot be empty") if keylog.empty?
+    errors.add(:entry, "Entry is too large") if keylog.length > MAX_FILESIZE
+  end
+
+  # Acquire Challenge row lock BEFORE inserting into entries to guarantee strict
+  # Challenge -> Entry lock ordering and avoid AB-BA deadlocks.
+  def lock_challenge_and_reconcile_on_create
+    Challenge.where(id: challenge_id).lock(true).pick(:id) if challenge_id
+    yield
+    Challenge.reconcile_after_entry_change!(challenge_id, user_id) if challenge_id && user_id
+  end
+
+  def lock_challenge_and_reconcile_on_destroy
+    if destroyed_by_association && [Challenge, User].include?(destroyed_by_association.active_record)
+      yield
+      return
+    end
+
+    Challenge.where(id: challenge_id).lock(true).pick(:id) if challenge_id
+    yield
+    Challenge.reconcile_after_entry_change!(challenge_id, user_id) if challenge_id && user_id
   end
 end

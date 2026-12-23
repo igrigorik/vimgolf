@@ -1,36 +1,39 @@
-require_relative '../repositories/repository_challenge'
-
 class MainController < ApplicationController
-
   def index
-    challenge_count = Challenge.count
     per_page = 50
+    page = param_page
 
-    @stats = {
-      users: User.count,
-      challenges: challenge_count,
-      entries: RepositoryChallenge.count_entries,
-    }
+    @stats = Rails.cache.fetch("global_stats", expires_in: 5.minutes) do
+      {
+        users: User.count,
+        challenges: Challenge.count,
+        entries: Entry.count
+      }
+    end
 
-    @challenges = RepositoryChallenge.paginate_home_page(per_page: per_page, page: param_page)
+    @challenges = Challenge.for_listing.limit(per_page).offset((page - 1) * per_page).to_a
 
     @paginatable_array = Kaminari
-      .paginate_array([], total_count: challenge_count)
-      .page(param_page)
-      .per(per_page)
-    # if users = Rails.cache.read(:top_users)
-    #   @top_users = User.find(users).sort_by {|u| users.index(u._id) }
-    # end
+                         .paginate_array([], total_count: @stats[:challenges])
+                         .page(page)
+                         .per(per_page)
   end
 
   def feed
-    @challenges = Challenge
-      .limit(15)
-      .order('created_at DESC')
+    request.session_options[:skip] = true
+    @challenges = Challenge.for_listing.limit(15).to_a
+    last_modified = @challenges.filter_map(&:updated_at).max
 
-    respond_to do |format|
-      format.rss { render :layout => false }
+    expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+    if stale?(etag: @challenges, last_modified: last_modified, public: true)
+      respond_to do |format|
+        format.rss { render layout: false }
+      end
     end
+  end
+
+  def about
+    @moderators = User.moderators.to_a
   end
 
   def oauth
@@ -40,7 +43,6 @@ class MainController < ApplicationController
   private
 
   def param_page
-    (params['page'] || 1).to_i
+    [(params[:page] || 1).to_i, 1].max
   end
-
 end

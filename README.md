@@ -1,6 +1,6 @@
-# [VimGolf.com](http://www.vimgolf.com)
+# [VimGolf.com](https://www.vimgolf.com)
 
-[![Build Status](https://travis-ci.org/igrigorik/vimgolf.svg?branch=master)](https://travis-ci.org/igrigorik/vimgolf) [![Code Climate](https://codeclimate.com/github/igrigorik/vimgolf/badges/gpa.svg)](https://codeclimate.com/github/igrigorik/vimgolf) [![Issue Count](https://codeclimate.com/github/igrigorik/vimgolf/badges/issue_count.svg)](https://codeclimate.com/github/igrigorik/vimgolf)
+[![Vimgolf CI](https://github.com/igrigorik/vimgolf/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/igrigorik/vimgolf/actions/workflows/ci.yml)
 
 Real Vim ninjas count every keystroke - do you? Head on over to vimgolf.com, pick a challenge, and show us what you've got!
 
@@ -39,15 +39,15 @@ over at [vimgolf.el](https://github.com/timvisher/vimgolf.el)
 
 ```bash
 # start local server
-$> bundle exec unicorn -c config/unicorn.rb -E development
+$> bundle exec rails server
 
-# deploy to Heroku
-$> git push heroku master
+# deploy to Google Cloud Run + Cloud SQL PostgreSQL 17 (see Dockerfile & script/gcp_provision.sh)
+$> ./script/gcp_provision.sh
 ```
 
 ## Run tests
 
-Go to the root folder and run `bundle exec rake`.
+Go to the root folder and run `bundle exec rspec` (SQLite3 by default, or `DATABASE_ADAPTER=pg bundle exec rspec` for PostgreSQL).
 
 # How to contribute
 
@@ -74,13 +74,7 @@ rbenv install
 
 ### bundler
 
-Bundler is a gem that aim to manage gem per project.
-
-```
-gem install bundler:1.17.2
-```
-
-Then you need all gems for the apps
+Bundler is included with modern Ruby. Install all gems for the app:
 
 ```
 bundle install
@@ -135,12 +129,12 @@ DATABASE_ADAPTER=pg bundle exec rails db:seed challenges=40 users=30 entries=20
 Start the server:
 
 ```
-bundle exec unicorn -c config/unicorn.rb -E development
+bundle exec rails server
 ```
 
 (If using Postgres, make sure you're passing it `DATABASE_ADAPTER=pg` through the environment.)
 
-Open your browser to [localhost:8080](http://localhost:8080/).
+Open your browser to [localhost:3000](http://localhost:3000/).
 
 You can check the Rails logs under:
 
@@ -150,28 +144,23 @@ tail -f log/development.log
 
 ## Logged in user under Development
 
-When click on 'Sign In with Twitter' under development, you will almost certainly get:
+When you click Sign In under development without OAuth credentials configured, login will fail.
 
-```
-OAuth::Unauthorized
-401 Authorization Required
-```
-
-As a workaround, you can edit file `app/controllers/application_controller.rb` and replace:
+As a workaround, you can edit `app/controllers/application_controller.rb` and replace:
 
 ```ruby
-    @current_user ||= User.where(uid: session[:user]).first if session[:user]
+    @current_user = session[:user_id] ? User.find_by(id: session[:user_id]) : nil
 ```
 
 With:
 
 ```ruby
-    @current_user ||= User.first
+    @current_user = User.first
 ```
 
 Or, if you have a particular user in mind:
 
 ```ruby
-    @current_user ||= User.find_by_nickname('myuser')
+    @current_user = User.find_by_nickname("myuser")
 ```
 

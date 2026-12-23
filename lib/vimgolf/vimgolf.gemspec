@@ -17,6 +17,7 @@ Gem::Specification.new do |s|
 
   s.add_runtime_dependency "thor", "~> 1.0", ">= 1.0.1"
   s.add_runtime_dependency "highline", "~> 2.0", ">= 2.0.3"
+  s.add_runtime_dependency "abbrev"
 
   s.add_development_dependency "rspec", "~> 3.7", ">= 3.7.0"
   s.add_development_dependency "rake", ">= 12.3"

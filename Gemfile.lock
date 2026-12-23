@@ -2,6 +2,7 @@ PATH
   remote: lib/vimgolf
   specs:
     vimgolf (0.5.0)
+      abbrev
       highline (~> 2.0, >= 2.0.3)
       thor (~> 1.0, >= 1.0.1)
 

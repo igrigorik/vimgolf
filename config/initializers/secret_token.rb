@@ -1,9 +1,13 @@
-# Be sure to restart your server when you modify this file.
+# Require an explicit secret in production (except during Docker assets:precompile
+# when SECRET_KEY_BASE_DUMMY=1 is set).
+if Rails.env.production? && ENV["SECRET_KEY_BASE_DUMMY"].blank?
+  secret = ENV["SECRET_KEY_BASE"].presence || ENV["SECRET_TOKEN"].presence
+  raise "SECRET_KEY_BASE or SECRET_TOKEN must be set in production" if secret.blank?
 
-# Your secret key for verifying the integrity of signed cookies.
-# If you change this key, all old signed cookies will become invalid!
-# Make sure the secret is at least 30 characters and all random,
-# no regular words or you'll be exposed to dictionary attacks.
-
-secret = ENV.fetch('SECRET_TOKEN', SecureRandom.hex)
-Vimgolf::Application.config.secret_key_base = secret
+  Rails.application.config.secret_key_base = secret
+elsif !Rails.env.production?
+  Rails.application.config.secret_key_base =
+    ENV["SECRET_KEY_BASE"].presence ||
+    ENV["SECRET_TOKEN"].presence ||
+    Digest::SHA256.hexdigest("vimgolf-#{Rails.env}-local-secret-key-base")
+end

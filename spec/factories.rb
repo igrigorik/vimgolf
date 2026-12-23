@@ -1,17 +1,17 @@
 FactoryBot.define do
   factory :challenge do
-    title { :test }
-    description { :test }
-    input { :a }
-    input_type { :txt }
-    output { :b }
-    output_type { :txt }
-    diff { :c }
+    title { "test" }
+    description { "test" }
+    input { "a" }
+    input_type { "txt" }
+    output { "b" }
+    output_type { "txt" }
+    diff { "c" }
     user
   end
 
   factory :entry do
-    script { 'abc' }
+    script { "abc" }
     created_at { Time.now.utc }
     user
     score { Faker::Number.between(from: 1, to: 20) }
@@ -19,9 +19,9 @@ FactoryBot.define do
 
   factory :user, aliases: [:owner] do
     name { Faker::Name.name }
-    nickname { Faker::Internet.user_name }
-    image { Faker::Avatar.image }
-    uid { Faker::Number.number(digits: 5) }
-    provider { 'Github' }
+    sequence(:nickname) { |n| "#{Faker::Internet.username}_#{n}" }
+    image { "identicon" }
+    sequence(:uid) { |n| 100_000 + n }
+    provider { "github" }
   end
 end

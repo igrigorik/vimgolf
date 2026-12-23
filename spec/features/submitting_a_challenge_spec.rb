@@ -9,13 +9,9 @@ feature "Submitting a challenge" do
 
   scenario "with missing fields" do
     visit root_path
-
     click_link "Sign in"
-
-    click_link "Sign in with Twitter"
-
+    click_button "Login via Twitter"
     click_link "Submit challenge"
-
     click_button "Create challenge"
 
     expect(page).to have_text "Title can't be blank"
@@ -27,11 +23,8 @@ feature "Submitting a challenge" do
 
   scenario "with properly filled out fields" do
     visit root_path
-
     click_link "Sign in"
-
-    click_link "Sign in with Twitter"
-
+    click_button "Login via Twitter"
     click_link "Submit challenge"
 
     fill_in "Title", with: "Super hard challenge"

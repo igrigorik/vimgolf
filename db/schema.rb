@@ -2,15 +2,17 @@
 # of editing this file, please use the migrations feature of Active Record to
 # incrementally modify your database, and then regenerate this schema definition.
 #
-# Note that this schema.rb definition is the authoritative source for your
-# database schema. If you need to create the application database on another
-# system, you should be using db:schema:load, not running all the migrations
-# from scratch. The latter is a flawed and unsustainable approach (the more migrations
-# you'll amass, the slower it'll run and the greater likelihood for issues).
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2021_04_25_154000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
+  # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_catalog.plpgsql"
 
   create_table "challenges", force: :cascade do |t|
     t.string "title", null: false
@@ -24,6 +26,10 @@ ActiveRecord::Schema.define(version: 2021_04_25_154000) do
     t.integer "user_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "entries_count", default: 0, null: false
+    t.integer "users_count", default: 0, null: false
+    t.integer "best_score"
+    t.integer "worst_score"
     t.index ["created_at"], name: "index_challenges_on_created_at"
     t.index ["legacy_urlkey"], name: "index_challenges_on_legacy_urlkey", unique: true
     t.index ["user_id"], name: "index_challenges_on_user_id"
@@ -46,15 +52,29 @@ ActiveRecord::Schema.define(version: 2021_04_25_154000) do
     t.integer "challenge_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["challenge_id", "score", "created_at"], name: "index_entries_on_challenge_id_and_score_and_created_at"
-    t.index ["challenge_id"], name: "index_entries_on_challenge_id"
+    t.boolean "best", default: false, null: false
+    t.integer "comments_count", default: 0, null: false
+    t.index ["challenge_id", "score", "created_at", "id"], name: "index_entries_best_leaderboard", where: "(best = true)"
+    t.index ["challenge_id", "user_id", "score", "created_at", "id"], name: "index_entries_challenge_user_ranking"
+    t.index ["user_id", "challenge_id"], name: "index_entries_best_user_challenge", unique: true, where: "(best = true)"
     t.index ["user_id"], name: "index_entries_on_user_id"
+  end
+
+  create_table "solid_cache_entries", force: :cascade do |t|
+    t.binary "key", null: false
+    t.binary "value", null: false
+    t.datetime "created_at", null: false
+    t.bigint "key_hash", null: false
+    t.integer "byte_size", null: false
+    t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
+    t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
+    t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
   create_table "users", force: :cascade do |t|
     t.string "provider"
     t.bigint "uid"
-    t.string "nickname", null: false
+    t.text "nickname", null: false
     t.string "name"
     t.string "location"
     t.string "image"
@@ -62,8 +82,9 @@ ActiveRecord::Schema.define(version: 2021_04_25_154000) do
     t.string "key", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index "lower(nickname)", name: "index_users_on_lower_nickname"
     t.index ["key"], name: "index_users_on_key"
     t.index ["nickname"], name: "index_users_on_nickname"
+    t.index ["uid", "provider"], name: "index_users_on_uid_and_provider"
   end
-
 end

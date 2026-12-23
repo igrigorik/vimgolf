@@ -2,9 +2,9 @@ module OmniAuthHelper
   def mock_omni_auth
     OmniAuth.config.test_mode = true
 
-    OmniAuth.config.mock_auth[:twitter] = OmniAuth::AuthHash.new(
+    auth = OmniAuth::AuthHash.new(
       {
-        provider: "twitter",
+        provider: "twitter2",
         uid: "123545",
         info: {
           name: "bill nye",
@@ -13,6 +13,8 @@ module OmniAuthHelper
         }
       }
     )
+    OmniAuth.config.mock_auth[:twitter2] = auth
+    OmniAuth.config.mock_auth[:twitter] = auth
   end
 
   def mock_omni_auth_github
@@ -34,9 +36,9 @@ module OmniAuthHelper
   def mock_omni_auth_participator
     OmniAuth.config.test_mode = true
 
-    OmniAuth.config.mock_auth[:twitter] = OmniAuth::AuthHash.new(
+    auth = OmniAuth::AuthHash.new(
       {
-        provider: "twitter",
+        provider: "twitter2",
         uid: "1235456",
         info: {
           name: "zelda",
@@ -45,5 +47,7 @@ module OmniAuthHelper
         }
       }
     )
+    OmniAuth.config.mock_auth[:twitter2] = auth
+    OmniAuth.config.mock_auth[:twitter] = auth
   end
 end

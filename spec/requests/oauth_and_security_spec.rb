@@ -1,0 +1,189 @@
+require "spec_helper"
+
+describe "OAuth, security, wire compatibility, and cutover safeguards", type: :request do
+  include OmniAuthHelper
+
+  describe "CLI download wire format (GET /challenges/:id.json)" do
+    it "serves exact v0.5.0 schema for both legacy and 9v0 urlkeys" do
+      legacy = create(:challenge, legacy_urlkey: "4d19832d8ae121365c00000b", input: "in1", input_type: "rb", output: "out1", output_type: "rb")
+      modern = create(:challenge, input: "in2", input_type: "txt", output: "out2", output_type: "txt")
+
+      [legacy, modern].each do |c|
+        get "/challenges/#{c.urlkey}.json"
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)).to eq(
+          "in" => { "data" => c.input, "type" => c.input_type },
+          "out" => { "data" => c.output, "type" => c.output_type },
+          "client" => "0.5.0"
+        )
+      end
+    end
+  end
+
+  describe "OAuth provider normalization and UID collision isolation" do
+    before { OmniAuth.config.test_mode = true }
+
+    it "matches legacy twitter rows on twitter2 login and keeps GitHub UID collisions separate" do
+      twitter_user = User.create!(provider: "twitter", uid: 12345, nickname: "tw_user", name: "Twitter Old")
+      github_user = User.create!(provider: "Github", uid: 12345, nickname: "gh_user", name: "GitHub Old")
+
+      OmniAuth.config.mock_auth[:twitter2] = OmniAuth::AuthHash.new(
+        provider: "twitter2",
+        uid: "12345",
+        info: { nickname: "tw_user", name: "Twitter New", image: nil }
+      )
+      post "/auth/twitter2/callback"
+      expect(response).to redirect_to(root_url)
+      expect(twitter_user.reload.name).to eq("Twitter New")
+      expect(github_user.reload.name).to eq("GitHub Old")
+      expect(User.count).to eq(2)
+
+      OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+        provider: "github",
+        uid: "12345",
+        info: { nickname: "gh_user", name: nil, image: nil }
+      )
+      post "/auth/github/callback"
+      expect(response).to redirect_to(root_url)
+      expect(github_user.reload.name).to eq("gh_user")
+      expect(twitter_user.reload.name).to eq("Twitter New")
+      expect(User.count).to eq(2)
+    end
+  end
+
+  describe "CSRF protection & destructive HTTP verbs" do
+    around do |example|
+      orig = ActionController::Base.allow_forgery_protection
+      ActionController::Base.allow_forgery_protection = true
+      example.run
+    ensure
+      ActionController::Base.allow_forgery_protection = orig
+    end
+
+    it "blocks state-changing web routes without CSRF token while allowing CLI POST /entry.json" do
+      owner = create(:user)
+      c = create(:challenge, user: owner)
+      e = c.entries.create!(user: owner, script: "ddZZ", score: 4)
+
+      post "/challenges", params: { challenge: { title: "x" } }
+      expect(response).to have_http_status(422)
+      expect(Challenge.count).to eq(1)
+
+      delete "/challenges/#{c.urlkey}"
+      expect(response).to have_http_status(422)
+      expect(Challenge.count).to eq(1)
+
+      delete "/entry/#{c.urlkey}/delete/#{e.id}"
+      expect(response).to have_http_status(422)
+      expect(Entry.count).to eq(1)
+
+      post "/entry/#{c.urlkey}/comment/#{e.id}", params: { comment: { text: "hi" } }
+      expect(response).to have_http_status(422)
+      expect(Comment.count).to eq(0)
+
+      delete "/signout"
+      expect(response).to have_http_status(422)
+
+      # Legacy GET destructive routes are removed
+      get "/entry/#{c.urlkey}/delete/#{e.id}"
+      expect(response).to have_http_status(:not_found)
+      get "/signout"
+      expect(response).to have_http_status(:not_found)
+
+      # CLI API-key upload succeeds without CSRF token
+      post "/entry.json",
+           params: { entry: "ddZZ", challenge_id: c.urlkey, apikey: owner.key }.to_json,
+           headers: { "CONTENT_TYPE" => "application/json", "HTTP_ACCEPT" => "application/json" }
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "READ_ONLY_MODE cutover freeze" do
+    it "returns 503 JSON on POST /entry.json without writing while keeping reads at 200" do
+      owner = create(:user)
+      c = create(:challenge, user: owner)
+
+      ClimateControl.modify READ_ONLY_MODE: "1" do
+        get "/"
+        expect(response).to have_http_status(:ok)
+
+        get "/challenges/#{c.urlkey}.json"
+        expect(response).to have_http_status(:ok)
+
+        post "/entry.json",
+             params: { entry: "ddZZ", challenge_id: c.urlkey, apikey: owner.key }.to_json,
+             headers: { "CONTENT_TYPE" => "application/json", "HTTP_ACCEPT" => "application/json" }
+        expect(response).to have_http_status(:service_unavailable)
+        expect(JSON.parse(response.body)).to eq("status" => "maintenance")
+        expect(c.reload.entries_count).to eq(0)
+      end
+    end
+  end
+
+  describe "UI bugs, XSS escaping, RSS feed, mass-assignment, and /up health check" do
+    it "fixes comment author links, leaderboard anchors, and guest /login banners" do
+      owner = create(:user, nickname: "chall_owner")
+      commenter = create(:user, nickname: "comment_author")
+      c = create(:challenge, user: owner)
+      e = c.entries.create!(user: owner, script: "ddZZ", score: 4)
+      comment = e.comments.create!(user: commenter, comment: "<script>alert(1)</script>")
+
+      get challenge_path(c.urlkey)
+      expect(response).to have_http_status(:ok)
+      # Fixed leaderboard anchor uses entry.id
+      expect(response.body).to include("href=\"##{e.id}\"")
+      # Fixed guest sign-in banner points to /login
+      expect(response.body).to include("href=\"/login\"")
+      expect(response.body).not_to include("/auth/twitter?x_auth_access_type=read")
+      # Fixed comment author link points to commenter user id, not comment.id
+      expect(response.body).to include("href=\"/#{commenter.id}/#{commenter.nickname}\"")
+      expect(response.body).not_to include("href=\"/#{comment.id}/#{commenter.nickname}\"")
+      # XSS escaped
+      expect(response.body).not_to include("<script>alert(1)</script>")
+      expect(response.body).to include("&lt;script&gt;alert(1)&lt;/script&gt;")
+    end
+
+    it "escapes XSS in profile provider_profile helper and RSS feed" do
+      evil = create(:user, nickname: 'bad"user<script>', name: "Evil", provider: "github")
+      create(:challenge, user: evil, title: "Title <script>", description: "Desc & stuff")
+
+      get profile_path(evil.id, evil.nickname)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("<script>")
+      expect(response.body).to include("<svg")
+
+      get "/feed.rss"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("<script>")
+      expect(response.body).to include("&lt;script&gt;")
+      expect(response.body).to include("<pubDate>")
+    end
+
+    it "blocks mass-assignment of user_id and legacy_urlkey in POST /challenges" do
+      mock_omni_auth_github
+      post "/auth/github/callback"
+      victim = create(:user)
+
+      post "/challenges", params: {
+        challenge: {
+          title: "Safe Challenge",
+          description: "Safe Desc",
+          user_id: victim.id,
+          legacy_urlkey: "000000000000000000000001",
+          input: Rack::Test::UploadedFile.new(Rails.root.join("spec/data/input.txt"), "text/plain"),
+          output: Rack::Test::UploadedFile.new(Rails.root.join("spec/data/output.txt"), "text/plain"),
+          diff: Rack::Test::UploadedFile.new(Rails.root.join("spec/data/diff.txt"), "text/plain")
+        }
+      }
+
+      created = Challenge.last
+      expect(created.user_id).not_to eq(victim.id)
+      expect(created.legacy_urlkey).to be_nil
+    end
+
+    it "serves /up health check with 200 OK" do
+      get "/up"
+      expect(response).to have_http_status(:ok)
+    end
+  end
+end

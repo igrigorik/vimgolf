@@ -8,24 +8,21 @@ Gem::Specification.new do |s|
   s.platform    = Gem::Platform::RUBY
   s.authors     = ["Ilya Grigorik"]
   s.email       = ["ilya@igvita.com"]
-  s.homepage    = "http://github.com/igrigorik/vimgolf"
+  s.homepage    = "https://github.com/igrigorik/vimgolf"
   s.summary     = "CLI client for vimgolf.com"
   s.description = "Real Vim ninjas count every keystroke - do you? Pick a challenge on vimgolf.com, fire up Vim, and show us what you got."
   s.licenses    = ["MIT"]
 
-  s.rubyforge_project = "vimgolf"
-
   s.required_ruby_version = ">= 2.0"
 
   s.add_runtime_dependency "thor", "~> 1.0", ">= 1.0.1"
-  s.add_runtime_dependency "json_pure", "~> 2.3", ">= 2.3.1"
   s.add_runtime_dependency "highline", "~> 2.0", ">= 2.0.3"
 
   s.add_development_dependency "rspec", "~> 3.7", ">= 3.7.0"
-  s.add_development_dependency "rake", "~> 12.3", ">= 12.3.1"
-  s.add_development_dependency "climate_control", "~> 0.2"
-  s.add_development_dependency "diff-lcs", "~> 1.4"
-  s.add_development_dependency "rexml", "= 3.1.9"
+  s.add_development_dependency "rake", ">= 12.3"
+  s.add_development_dependency "climate_control", ">= 0.2"
+  s.add_development_dependency "diff-lcs", ">= 1.4"
+  s.add_development_dependency "rexml", ">= 3.2.5"
   s.add_development_dependency "webmock", "~> 3.13"
 
   s.files         = Dir.glob("{bin,lib}/**/*") + %w(README.md)

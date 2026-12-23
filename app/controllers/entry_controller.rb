@@ -1,12 +1,17 @@
 class EntryController < ApplicationController
+  skip_forgery_protection only: :create
+  skip_parameter_encoding :create
+  wrap_parameters false
 
-  before_action :login, :only => [:comment]
-  before_action :load_entry, :only => [:comment, :destroy]
+  before_action :reject_in_read_only_mode, only: [:create, :comment, :destroy]
+  before_action :login, only: [:comment, :destroy]
+  before_action :load_entry, only: [:comment, :destroy]
 
   def comment
-    if @challenge.participator?(current_user) && @entry && params.fetch(:comment, {})[:text].present?
+    text = params.dig(:comment, :text)
+    if @challenge.participator?(current_user) && @entry && text.present?
       @entry.comments.create(
-        comment: params[:comment][:text],
+        comment: text,
         user: current_user
       )
     end
@@ -15,37 +20,37 @@ class EntryController < ApplicationController
   end
 
   def create
-    if params[:entry] && params[:entry].size < 2
-      @cheat = true
+    raw_entry = params[:entry]
+    apikey = params[:apikey]
+    challenge_id = params[:challenge_id]
 
-    elsif params['challenge_id'] && !params['apikey'].empty? && !params['apikey'].nil?
-      @challenge = Challenge.find_by_urlkey(params['challenge_id']) rescue nil
-      @user = User.where(key: params['apikey']).first
+    if raw_entry.is_a?(String) && raw_entry.bytesize >= 2 && challenge_id.present? && apikey.present?
+      @challenge = Challenge.find_by_urlkey(challenge_id)
+      @user = User.find_by(key: apikey.to_s)
 
       if @challenge && @user
-        @entry = Entry.new(
-                  script: params[:entry],
-                  score: VimGolf::Keylog.new(params[:entry]).score
-                 )
-        @entry.created_at = Time.now.utc
-        @entry.user = @user
-
-        @challenge.entries << @entry
+        script = raw_entry.b
+        @entry = @challenge.entries.create(
+          script: script,
+          score: VimGolf::Keylog.new(script).score,
+          created_at: Time.now.utc,
+          user: @user
+        )
+        Rails.cache.delete("global_stats") if @entry.persisted?
       end
     end
 
-    respond_to do |format|
-      if !@cheat && @user && @challenge
-        format.json { render :json => {'status' => 'ok'} }
-      else
-        format.json { render :json => {'status' => 'failed'}, :status => 400 }
-      end
+    if @entry&.persisted?
+      render json: { "status" => "ok" }
+    else
+      render json: { "status" => "failed" }, status: :bad_request
     end
   end
 
   def destroy
     if @entry && (@challenge.owner?(current_user) || @entry.owned_by?(current_user))
       @entry.destroy
+      Rails.cache.delete("global_stats")
     end
 
     redirect_to challenge_path(params[:challenge])
@@ -55,12 +60,12 @@ class EntryController < ApplicationController
 
   def load_entry
     @challenge = Challenge.find_by_urlkey(params[:challenge])
+    raise ActiveRecord::RecordNotFound if @challenge.nil?
+
     @entry = @challenge.entries.find(params[:entry])
-  rescue
+  rescue ActiveRecord::RecordNotFound
     respond_to do |format|
-      format.json {
-        render :json => {'status' => 'failed'}, :status => 400
-      }
+      format.json { render json: { "status" => "failed" }, status: :bad_request }
       format.html { redirect_to root_path }
     end
   end

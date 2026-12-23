@@ -1,0 +1,48 @@
+<% submissions.each do |solution| %>
+  <div class="<%= submissions.highlight_owner? && solution.owner?(current_user) ? "note" : "success" %> clearfix">
+
+  <h6 style="margin-bottom:0.5em">
+        <a class="anchor" href="#<%= solution.id %>" name="<%= solution.id %>"><b>#<%= solution.position %></b></a>
+        <%= solution.user.name %> / <%= profile_link(solution.user) %> -
+        <b>Score: <%= solution.score %></b> -
+        <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+    </h6>
+
+<% cache [solution.entry, "keylog"] do %>
+<pre style="margin-bottom:0">
+<% solution.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
+</pre>
+<% end %>
+
+  <% if solution.comments_count > 0 || solution.comments.loaded? %>
+    <% solution.comments.each do |c| %>
+      <p class="comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+    <% end %>
+  <% end %>
+
+<p style="padding:0.5em 0 0 0; margin:0">
+  <b><%= pluralize solution.comments_count, "comment" %></b>
+  <% if current_user %>
+    - <a href="#" onclick="toggle('comments-<%= solution.id %>'); return false">
+    Comment<% if submissions.player_can_edit?(solution) %> / Edit<% end %>
+    </a>
+  <% end %>
+</p>
+
+<div id="comments-<%= solution.id %>" class="comments">
+  <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, solution.id), local: true do |f| %>
+    <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
+    <div class="comments-actions">
+      <%= f.submit "Comment", class: "action comment-button" %>
+    </div>
+  <% end %>
+
+  <% if submissions.player_can_delete?(solution) %>
+    <div class="comments-actions" style="justify-content:flex-end">
+      <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, solution.id), method: :delete, form_class: "inline-form", class: "action delete" %>
+    </div>
+  <% end %>
+</div>
+
+  </div>
+<% end %>

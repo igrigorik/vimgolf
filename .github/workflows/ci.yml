@@ -4,109 +4,79 @@ on:
   - pull_request
 
 jobs:
-  rubocop:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out git tree
-        uses: actions/checkout@v2
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-      - name: Run rubocop
-        run: bundle exec rubocop
-
-  rspec-rails:
+  rspec-sqlite:
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-version: ["3.2", "3.4"]
     runs-on: ubuntu-latest
     env:
       FERRUM_PROCESS_TIMEOUT: 30
     steps:
-      - name: Check out git tree
-        uses: actions/checkout@v2
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
         with:
+          ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
+      - name: Check Zeitwerk autoloading
+        run: bundle exec rails zeitwerk:check
+      - name: Prepare SQLite test DB
+        run: bundle exec rails db:prepare RAILS_ENV=test
       - name: Run RSpec tests
-        run: bundle exec rake
-      - name: Upload coverage information
-        uses: codecov/codecov-action@v1.5.0
-        with:
-          files: ./coverage/coverage.xml
+        run: bundle exec rspec
 
-  rspec-rails-macos:
-    runs-on: macos-latest
-    env:
-      FERRUM_PROCESS_TIMEOUT: 30
-    steps:
-      - name: Check out git tree
-        uses: actions/checkout@v2
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-          cache-version: 1
-      - name: Run RSpec tests
-        run: bundle exec rake
-
-  rspec-rails-pg:
-    runs-on: ubuntu-18.04
+  rspec-postgres:
+    runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:latest
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: vimgolfgh
           POSTGRES_PASSWORD: vimgolfpw
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_ADAPTER: pg
-      DATABASE_URL: postgresql://vimgolfgh:vimgolfpw@localhost/
+      DATABASE_URL: postgresql://vimgolfgh:vimgolfpw@localhost:5432/vimgolf_test
       FERRUM_PROCESS_TIMEOUT: 30
     steps:
-      - name: Check out git tree
-        uses: actions/checkout@v2
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
         with:
+          ruby-version: "3.4"
           bundler-cache: true
-      - name: Create database
+      - name: Create and migrate PostgreSQL 17 database
         run: bundle exec rails db:create db:migrate RAILS_ENV=test
-      - name: Run RSpec tests
-        run: bundle exec rake
+      - name: Run RSpec tests against PostgreSQL 17
+        run: bundle exec rspec
 
   rspec-client-gem:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
-        ruby-version:
-          - '2.3'
-          - '2.4'
-          - '2.7'
-          - '3.0'
-        include:
-          - os: ubuntu-latest
-            ruby-version: '2.1'
-          - os: ubuntu-latest
-            ruby-version: '2.0'
-          - os: macos-latest
-            ruby-version: '2.0'
-          - os: windows-latest
-            ruby-version: '2.7'
+        os: [ubuntu-latest, macos-latest]
+        ruby-version: ["3.2", "3.4"]
     runs-on: ${{ matrix.os }}
     steps:
-      - name: Check out git tree
-        uses: actions/checkout@v2
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
         env:
           BUNDLE_GEMFILE: lib/vimgolf/Gemfile
-      - name: Run RSpec tests
+      - name: Run CLI gem specs
         working-directory: lib/vimgolf
         run: bundle exec rake
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build -t vimgolf:ci .

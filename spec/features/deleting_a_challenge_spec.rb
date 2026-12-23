@@ -11,7 +11,7 @@ feature "Deleting a challenge" do
     user = User.create!(
       nickname: ADMINS.first,
       name: "foo",
-      uid: "123545",
+      uid: 123545,
       image: "bar",
       provider: "twitter"
     )
@@ -27,9 +27,8 @@ feature "Deleting a challenge" do
     )
 
     visit root_path
-
     click_link "Sign in"
-    click_link "Sign in with Twitter"
+    click_button "Login via Twitter"
     click_link "challenge1"
     click_button "Delete Challenge"
 
@@ -56,7 +55,6 @@ feature "Deleting a challenge" do
     )
 
     visit root_path
-
     click_link "challenge1"
 
     expect(page).not_to have_text("Delete Challenge")

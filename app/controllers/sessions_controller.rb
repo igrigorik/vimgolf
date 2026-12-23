@@ -1,38 +1,22 @@
 class SessionsController < ApplicationController
+  before_action :reject_in_read_only_mode, only: [:create, :destroy]
+
   def create
-    user = User.where(uid: request.env['omniauth.auth']['uid']).first
+    auth = request.env["omniauth.auth"]
+    return redirect_to(root_url, alert: "Authentication failed") if auth.blank?
 
-    if user.nil?
-      user = User.create(user_params.merge({
-        provider: request.env['omniauth.auth']['provider'],
-        uid: request.env['omniauth.auth']['uid']
-      }).permit!)
-    else
-      user.update_attributes(user_params)
-    end
+    user = User.from_omniauth(auth)
+    reset_session
+    session[:user_id] = user.id
+    Rails.cache.delete("global_stats")
 
-    session[:user] = user[:uid]
-    redirect_to root_url, :notice => "Signed in"
+    redirect_to root_url, notice: "Signed in"
+  rescue ActiveRecord::RecordInvalid
+    redirect_to root_url, alert: "Could not complete sign in"
   end
 
   def destroy
-    session[:user] = nil
-    redirect_to root_url, :notice => "Signed out"
-  end
-
-  private
-
-  def user_params
-    ActionController::Parameters.new(
-      request.env['omniauth.auth']
-    ).required('info').permit(
-      :provider,
-      :uid,
-      :nickname,
-      :name,
-      :location,
-      :image,
-      :description
-    )
+    reset_session
+    redirect_to root_url, notice: "Signed out"
   end
 end

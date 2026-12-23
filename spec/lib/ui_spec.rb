@@ -35,7 +35,7 @@ describe VimGolf::CLI::UI do
       end
       VimGolf.ui.debug('back to ignoring it')
     end
-    expect(out).to eq("[\"an\", \"array\"]\n        name  {:payload=>\"message\"}\n")
+    expect(out).to eq("[\"an\", \"array\"]\n        name  #{{ payload: 'message' }.inspect}\n")
   end
 
   it "asks questions" do
@@ -63,6 +63,6 @@ describe VimGolf::CLI::UI do
     end
     expect(out).to match(/^ZeroDivisionError  divided by 0$/)
     # Match a backtrace. capture_stdio known to be present in the stack.
-    expect(out).to match(%r{\bspec/cli_helper\.rb:\d+:in `capture_stdio'$})
+    expect(out).to match(%r{\bspec/cli_helper\.rb:\d+:in [`'].*capture_stdio'$})
   end
 end

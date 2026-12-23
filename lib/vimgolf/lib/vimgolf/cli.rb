@@ -69,7 +69,8 @@ module VimGolf
       VimGolf.ui.warn "3) Click \"Sign in with Twitter\" or \"Sign in with Github\"."
       VimGolf.ui.warn "4) Once signed in, copy your key (black box, top right)."
 
-      key = VimGolf.ui.ask "\nPaste your VimGolf key:"
+      VimGolf.ui.say ""
+      key = VimGolf.ui.ask "Paste your VimGolf key:"
 
       if key =~ /[\w\d]{32}/
         FileUtils.mkdir_p Config.path

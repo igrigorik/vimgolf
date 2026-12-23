@@ -65,4 +65,35 @@ describe VimGolf::Keylog do
     expect(VimGolf::Keylog.new(early, Time.utc(2016, 3)).convert).to eql(output)
     expect(VimGolf::Keylog.new(late, Time.utc(2016, 5)).convert).to eql(output)
   end
+
+  it "should ignore Vim 9.x pseudo-keys and map K_ESC / K_S_BS" do
+    ignored = "\x80\xfd\x6d\x80\xfd\x64\x80\xfd\x65\x80\xfd\x66\x80\xfd\x6e"
+    log = VimGolf::Keylog.new("#{ignored}a\x80\xfd\x69\x80\xfd\x6bZZ")
+    expect(log.convert).to eql("a<S-BS><Esc>ZZ")
+    expect(log.score).to eql(5)
+  end
+
+  it "should combine 0x80 0xfc modifier prefixes with the following keystroke" do
+    # Exact case from #382
+    ctrl_v = VimGolf::Keylog.new("\x80\xfc\x04VGld=GZZ")
+    expect(ctrl_v.convert).to eql("<C-V>Gld=GZZ")
+    expect(ctrl_v.score).to eql(8)
+
+    # Multi-modifier, Space, special keys, multi-click mouse, and ignored pseudo-key in between
+    expect(VimGolf::Keylog.new("\x80\xfc\x06V").convert).to eql("<C-S-V>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x06V").score).to eql(1)
+    expect(VimGolf::Keylog.new("\x80\xfc\x02 ").convert).to eql("<S-Space>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x04\x80kl").convert).to eql("<C-Left>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x04\x0d").convert).to eql("<C-CR>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x20\x80\xfd\x2c").convert).to eql("<2-LeftMouse>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x04\x80\xfd\x6dV").convert).to eql("<C-V>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x04\x80\xfd\x6dV").score).to eql(1)
+  end
+
+  it "should handle trailing modifier and truncated 0x80 sequences at EOF" do
+    expect(VimGolf::Keylog.new("\x80\xfc\x04").convert).to eql("<C->")
+    expect(VimGolf::Keylog.new("\x80\xfc\x04").score).to eql(1)
+    expect(VimGolf::Keylog.new("ZZ\x80").convert).to eql("ZZ")
+    expect(VimGolf::Keylog.new("ZZ\x80").score).to eql(2)
+  end
 end

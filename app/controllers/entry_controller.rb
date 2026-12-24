@@ -53,7 +53,11 @@ class EntryController < ApplicationController
       Rails.cache.delete("global_stats")
     end
 
-    redirect_to challenge_path(params[:challenge])
+    if params[:return_to] == "recent"
+      redirect_to recent_path(filter: params[:filter].presence)
+    else
+      redirect_to challenge_path(params[:challenge])
+    end
   end
 
   private

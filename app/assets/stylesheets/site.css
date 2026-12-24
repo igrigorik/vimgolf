@@ -10,6 +10,29 @@ pre.terminal {
 }
 
 pre.terminal .shell { color: #fff; }
+pre.terminal .shell-prompt {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.terminal-copy {
+  user-select: none;
+  -webkit-user-select: none;
+  background: #222;
+  color: #ddd;
+  border: 1px solid #555;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 0.8em;
+  padding: 1px 6px;
+  margin-left: 6px;
+  cursor: pointer;
+}
+
+.terminal-copy:hover {
+  border-color: #65B042;
+  color: #fff;
+}
 
 .terminal a, .terminal a:visited { color: green; }
 

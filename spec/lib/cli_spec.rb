@@ -43,7 +43,7 @@ describe VimGolf do
   end
 
   it "runs 'vimgolf setup'" do
-    ClimateControl.modify HOME: '/home/myuser' do
+    ClimateControl.modify HOME: '/home/myuser', XDG_CONFIG_HOME: nil, XDG_CACHE_HOME: nil do
       VimGolf::CLI.initialize_ui
       expect(VimGolf.ui).to receive(:ask)
         .with("Paste your VimGolf key:")
@@ -61,7 +61,7 @@ describe VimGolf do
   end
 
   it "runs 'vimgolf setup' with incorrect key" do
-    ClimateControl.modify HOME: '/home/myuser' do
+    ClimateControl.modify HOME: '/home/myuser', XDG_CONFIG_HOME: nil, XDG_CACHE_HOME: nil do
       VimGolf::CLI.initialize_ui
       expect(VimGolf.ui).to receive(:ask)
         .with("Paste your VimGolf key:")

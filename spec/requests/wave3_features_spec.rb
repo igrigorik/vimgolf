@@ -302,4 +302,40 @@ describe "Wave 3 web features and account management", type: :request do
       expect(response.body).to include("page=2")
     end
   end
+
+  describe "edge-cached GET /challenges.json index (#201, #282)" do
+    it "keeps HTML redirecting to / while serving lightweight cached JSON summaries with ETag 304" do
+      c = create(:challenge, title: "Index Test", description: "Short desc", input: "secret_in", output: "secret_out", diff: "secret_diff")
+      c.entries.create!(user: c.user, script: "ddZZ", score: 4)
+
+      get "/challenges"
+      expect(response).to redirect_to(root_path)
+
+      get "/challenges.json"
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("public", "max-age=60", "s-maxage=300")
+      expect(response.headers["Set-Cookie"]).to be_nil
+      expect(response.headers["ETag"]).to be_present
+
+      payload = JSON.parse(response.body)
+      expect(payload["client"]).to eq(Vimgolf::VERSION)
+      expect(payload["challenges"].size).to eq(1)
+      item = payload["challenges"].first
+      expect(item["id"]).to eq(c.urlkey)
+      expect(item["title"]).to eq("Index Test")
+      expect(item["description"]).to eq("Short desc")
+      expect(item["entries_count"]).to eq(1)
+      expect(item["users_count"]).to eq(1)
+      expect(item["best_score"]).to eq(4)
+      expect(item["created_at"]).to be_present
+      expect(item).not_to have_key("in")
+      expect(item).not_to have_key("input")
+      expect(item).not_to have_key("output")
+      expect(item).not_to have_key("diff")
+
+      etag = response.headers["ETag"]
+      get "/challenges.json", headers: { "HTTP_IF_NONE_MATCH" => etag }
+      expect(response).to have_http_status(:not_modified)
+    end
+  end
 end

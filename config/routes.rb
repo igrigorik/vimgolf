@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   get "/about", to: "main#about"
 
   post "/account/regenerate_key", to: "users#regenerate_key", as: :regenerate_account_key
+  delete "/account", to: "users#destroy", as: :delete_account
   get "/:id/:username", to: "users#show", as: :profile, constraints: { username: /[^\/]+/ }
 
   root to: "main#index"

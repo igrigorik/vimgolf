@@ -1,0 +1,62 @@
+<div class="grid_7">
+  <h3><b>Recent Best Submissions</b></h3>
+  <p style="margin-bottom:1em; font-size:0.9em">
+    Filter:
+    <% if @filter == "top" %>
+      <%= link_to "All Recent Best Entries", recent_path %> | <b>New / Tied #1</b>
+    <% else %>
+      <b>All Recent Best Entries</b> | <%= link_to "New / Tied #1", recent_path(filter: "top") %>
+    <% end %>
+  </p>
+
+  <% if @entries.empty? %>
+    <p><em>No submissions yet.</em></p>
+  <% else %>
+    <% @entries.each do |entry| %>
+      <% challenge = entry.challenge %>
+      <% is_top = challenge.best_score && entry.score == challenge.best_score %>
+      <% can_view_keylog = current_user && (current_user.admin? || challenge.user_id == current_user.id || (@visible_thresholds[challenge.id] && entry.score >= @visible_thresholds[challenge.id])) %>
+      <% can_delete = current_user && (current_user.admin? || challenge.user_id == current_user.id || entry.user_id == current_user.id) %>
+
+      <div class="<%= is_top ? "notice" : "success" %> clearfix">
+        <h6 style="margin-bottom:0.3em">
+          <%= link_to challenge.title, challenge_path(challenge.urlkey, anchor: entry.id) %>
+          <% if is_top %>
+            <b>[#1]</b>
+          <% end %>
+        </h6>
+        <p style="margin:0 0 0.4em 0">
+          <%= profile_link(entry.user) %> scored <b><%= entry.score %></b>
+          <% if challenge.best_score %>(best: <%= challenge.best_score %>)<% end %>
+          &mdash; <span style="font-size:0.9em"><%= entry.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+        </p>
+
+        <% if can_view_keylog %>
+          <% cache [entry, "keylog"] do %>
+<pre style="margin-bottom:0">
+<% entry.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
+</pre>
+          <% end %>
+        <% else %>
+          <p style="margin:0; font-size:0.9em"><em><%= link_to "Play this challenge to unlock solution", challenge_path(challenge.urlkey) %></em></p>
+        <% end %>
+
+        <% if can_delete %>
+          <div class="comments-actions" style="justify-content:flex-end">
+            <%= button_to "Delete Entry",
+                          delete_entry_path(challenge.urlkey, entry.id, return_to: "recent", filter: (@filter == "top" ? "top" : nil)),
+                          method: :delete,
+                          form_class: "inline-form",
+                          class: "action delete" %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>
+
+<div class="grid_5">
+  <h4>About this feed</h4>
+  <p>Public activity log of recent best entries and new <b>#1</b> scores so the community can spot cool tricks and bogus submissions quickly.</p>
+  <p>Keystrokes are shown only when you have unlocked that score tier on the challenge (or if you created the challenge / are a moderator).</p>
+</div>

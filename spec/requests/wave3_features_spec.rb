@@ -338,4 +338,60 @@ describe "Wave 3 web features and account management", type: :request do
       expect(response).to have_http_status(:not_modified)
     end
   end
+
+  describe "public /recent submissions feed (#183)" do
+    def sign_in_via_github(uid:, nickname:, name: "Golfer")
+      OmniAuth.config.test_mode = true
+      OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+        provider: "github",
+        uid: uid.to_s,
+        info: { nickname: nickname, name: name, image: nil }
+      )
+      post "/auth/github/callback"
+      User.find_by!(provider: "github", uid: uid)
+    end
+
+    it "shows metadata publicly without spoiling locked keystrokes, filters #1s, and lets admins delete back to /recent" do
+      owner = create(:user, nickname: "chall_author")
+      leader = create(:user, nickname: "top_golfer")
+      slow = create(:user, nickname: "slow_golfer")
+      challenge = create(:challenge, user: owner, title: "Recent Feed Challenge")
+
+      top_entry = challenge.entries.create!(user: leader, script: "xZZ", score: 3, created_at: Time.utc(2026, 12, 20))
+      challenge.entries.create!(user: slow, script: "abcdefgZZ", score: 9, created_at: Time.utc(2026, 12, 21))
+
+      # Guest sees metadata and [#1] badge, zero keystroke spoilers
+      get recent_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Recent Feed Challenge")
+      expect(response.body).to include("@top_golfer")
+      expect(response.body).to include("@slow_golfer")
+      expect(response.body).to include("[#1]")
+      expect(response.body).not_to include("xZZ")
+      expect(response.body).not_to include("abcdefgZZ")
+
+      # filter=top shows only #1 / tied-#1 entries
+      get recent_path(filter: "top")
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("@top_golfer")
+      expect(response.body).not_to include("@slow_golfer")
+
+      # Non-unlocking player sees own tier keystrokes but NOT locked #1 keystrokes
+      sign_in_via_github(uid: 9301, nickname: "novice")
+      challenge.entries.create!(user: User.find_by!(nickname: "novice"), script: "novice_entry", score: 12)
+      get recent_path
+      expect(response.body).to include("novice_entry")
+      expect(response.body).not_to include("xZZ")
+
+      # Moderator sees all keystrokes and Delete Entry redirects back to /recent
+      sign_in_via_github(uid: 9302, nickname: "igrigorik", name: "Admin")
+      get recent_path(filter: "top")
+      expect(response.body).to include("xZZ")
+      expect(response.body).to include("Delete Entry")
+
+      delete delete_entry_path(challenge.urlkey, top_entry.id, return_to: "recent", filter: "top")
+      expect(response).to redirect_to(recent_path(filter: "top"))
+      expect(Entry.exists?(top_entry.id)).to be false
+    end
+  end
 end

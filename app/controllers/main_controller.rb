@@ -39,11 +39,53 @@ class MainController < ApplicationController
     @moderators = User.moderators.to_a
   end
 
+  def recent
+    @filter = params[:filter] == "top" ? "top" : "all"
+
+    scope = Entry.where(best: true)
+    scope = scope.joins(:challenge).where("entries.score <= challenges.best_score") if @filter == "top"
+
+    @entries = scope.order(created_at: :desc, id: :desc).limit(50).to_a
+    if @entries.any?
+      ActiveRecord::Associations::Preloader.new(
+        records: @entries,
+        associations: :user
+      ).call
+      ActiveRecord::Associations::Preloader.new(
+        records: @entries,
+        associations: :challenge,
+        scope: Challenge.select(Challenge::LIST_COLUMNS)
+      ).call
+    end
+
+    @visible_thresholds = compute_visible_thresholds(@entries)
+  end
+
   def oauth
     redirect_to root_path if current_user
   end
 
   private
+
+  def compute_visible_thresholds(entries)
+    return {} if current_user.nil? || current_user.admin? || entries.empty?
+
+    challenge_ids = entries.map(&:challenge_id).uniq
+    viewer_bests = Entry.where(challenge_id: challenge_ids, user_id: current_user.id, best: true)
+                        .pluck(:challenge_id, :score)
+                        .to_h
+    return {} if viewer_bests.empty?
+
+    clauses = viewer_bests.map { |cid, score| "(challenge_id = #{cid.to_i} AND score < #{score.to_i})" }
+    unlocked_floors = Entry.where(best: true)
+                           .where(clauses.join(" OR "))
+                           .group(:challenge_id)
+                           .maximum(:score)
+
+    viewer_bests.each_with_object({}) do |(cid, _), thresholds|
+      thresholds[cid] = unlocked_floors[cid] || 0
+    end
+  end
 
   def param_page
     [(params[:page] || 1).to_i, 1].max

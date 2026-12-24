@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   get "/login", to: "main#oauth"
   get "/feed", to: "main#feed", defaults: { format: "rss" }
   get "/about", to: "main#about"
+  get "/recent", to: "main#recent", as: :recent
 
   post "/account/regenerate_key", to: "users#regenerate_key", as: :regenerate_account_key
   delete "/account", to: "users#destroy", as: :delete_account

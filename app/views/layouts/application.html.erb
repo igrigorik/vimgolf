@@ -45,11 +45,11 @@
       </div>
       <div id="instructions" class="grid_5">
 <pre class="terminal">
-<span class="shell">Your VimGolf key: <%= current_user.nil? ? link_to("please sign in", "/login") : current_user.key %></span>
+<span class="shell">Your VimGolf key: <% if current_user.nil? %><%= link_to("please sign in", "/login") %><% else %><span id="vimgolf-api-key"><%= current_user.key %></span> <button type="button" class="terminal-copy" data-copy-text="<%= current_user.key %>">Copy</button><% end %></span>
 
-<span class="shell">$</span> gem install vimgolf
-<span class="shell">$</span> vimgolf setup
-<span class="shell">$</span> vimgolf put <%= content_for?(:challenge_id) ? yield(:challenge_id) : "[challenge ID]" %>
+<span class="shell shell-prompt">$ </span>gem install vimgolf
+<span class="shell shell-prompt">$ </span>vimgolf setup
+<span class="shell shell-prompt">$ </span><% if content_for?(:challenge_id) %><% cid = yield(:challenge_id).to_s.strip %>vimgolf put <%= cid %> <button type="button" class="terminal-copy" data-copy-text="vimgolf put <%= cid %>">Copy</button><% else %>vimgolf put [challenge ID]<% end %>
 </pre>
       </div>
   </div>

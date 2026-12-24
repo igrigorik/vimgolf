@@ -31,6 +31,14 @@
         </div>
     <% end %>
 
+    <% if @player_standing %>
+      <div class="note clearfix">
+        <b>Your Best: <%= link_to @player_standing[:score], user_challenge_path(@show_challenge.urlkey, current_user.nickname) %></b>
+        &mdash; Rank <b>#<%= @player_standing[:position] %></b> of <%= @player_standing[:total_players] %>
+        (<b><%= @player_standing[:percentile].ordinalize %></b> percentile)
+      </div>
+    <% end %>
+
     <% if @leaderboard.empty? %>
         <h5>No competitors yet.. <em>be the first!</em></h5>
 

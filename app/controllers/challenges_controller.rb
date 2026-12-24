@@ -53,6 +53,7 @@ class ChallengesController < ApplicationController
 
       format.html do
         @show_challenge = challenge
+        @player_standing = challenge.player_standing(current_user)
         @submissions = Challenge::Solutions.new(challenge, current_user, params[:submissions_page])
         @leaderboard = Challenge::Leaderboard.new(challenge, params[:leaderboard_page])
       end

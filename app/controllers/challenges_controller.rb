@@ -3,7 +3,23 @@ class ChallengesController < ApplicationController
   before_action :login, only: [:create, :new, :destroy]
 
   def index
-    redirect_to root_path
+    respond_to do |format|
+      format.json do
+        request.session_options[:skip] = true
+        challenges = Challenge.for_listing.to_a
+        last_modified = challenges.filter_map(&:updated_at).max
+
+        expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+        if stale?(etag: [challenges.size, last_modified], last_modified: last_modified, public: true)
+          render json: {
+            "challenges" => challenges.map { |c| json_summary(c) },
+            "client" => Vimgolf::VERSION
+          }
+        end
+      end
+
+      format.html { redirect_to root_path }
+    end
   end
 
   def new
@@ -88,6 +104,18 @@ class ChallengesController < ApplicationController
         "type" => challenge.output_type
       },
       "client" => Vimgolf::VERSION
+    }
+  end
+
+  def json_summary(challenge)
+    {
+      "id" => challenge.urlkey,
+      "title" => challenge.title,
+      "description" => challenge.description,
+      "entries_count" => challenge.entries_count,
+      "users_count" => challenge.users_count,
+      "best_score" => challenge.best_score,
+      "created_at" => challenge.created_at&.iso8601
     }
   end
 end

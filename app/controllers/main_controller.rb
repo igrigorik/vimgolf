@@ -2,6 +2,7 @@ class MainController < ApplicationController
   def index
     per_page = 50
     page = param_page
+    @sort = Challenge::SORTS.include?(params[:sort]) ? params[:sort] : "newest"
 
     @stats = Rails.cache.fetch("global_stats", expires_in: 5.minutes) do
       {
@@ -11,10 +12,12 @@ class MainController < ApplicationController
       }
     end
 
-    @challenges = Challenge.for_listing.limit(per_page).offset((page - 1) * per_page).to_a
+    scope = Challenge.sorted_for_listing(@sort)
+    @challenges = scope.limit(per_page).offset((page - 1) * per_page).to_a
+    total_count = %w[easiest hardest].include?(@sort) ? scope.except(:select, :order).count : @stats[:challenges]
 
     @paginatable_array = Kaminari
-                         .paginate_array([], total_count: @stats[:challenges])
+                         .paginate_array([], total_count: total_count)
                          .page(page)
                          .per(per_page)
   end

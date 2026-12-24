@@ -257,4 +257,49 @@ describe "Wave 3 web features and account management", type: :request do
       expect(response.body).not_to include("Your Best:")
     end
   end
+
+  describe "homepage challenge sort tabs (#391)" do
+    it "sorts by newest, popular, easiest, and hardest while excluding unplayed challenges from score sorts and ignoring invalid sort params" do
+      u1 = create(:user)
+      u2 = create(:user)
+
+      oldest = create(:challenge, user: u1, title: "Old Popular", created_at: Time.utc(2020, 1, 1))
+      oldest.entries.create!(user: u1, script: "aaaaZZ", score: 10)
+      oldest.entries.create!(user: u2, script: "bbbbZZ", score: 12)
+
+      middle = create(:challenge, user: u1, title: "Middle Short", created_at: Time.utc(2021, 1, 1))
+      middle.entries.create!(user: u1, script: "ddZZ", score: 4)
+
+      newest_unplayed = create(:challenge, user: u1, title: "Newest Unplayed", created_at: Time.utc(2022, 1, 1))
+
+      get root_path
+      expect(response.body.index("Newest Unplayed")).to be < response.body.index("Middle Short")
+      expect(response.body.index("Middle Short")).to be < response.body.index("Old Popular")
+
+      get root_path(sort: "bogus")
+      expect(response.body.index("Newest Unplayed")).to be < response.body.index("Old Popular")
+
+      get root_path(sort: "popular")
+      expect(response.body.index("Old Popular")).to be < response.body.index("Middle Short")
+      expect(response.body.index("Middle Short")).to be < response.body.index("Newest Unplayed")
+
+      get root_path(sort: "easiest")
+      expect(response.body.index("Middle Short")).to be < response.body.index("Old Popular")
+      expect(response.body).not_to include(newest_unplayed.title)
+
+      get root_path(sort: "hardest")
+      expect(response.body.index("Old Popular")).to be < response.body.index("Middle Short")
+      expect(response.body).not_to include(newest_unplayed.title)
+    end
+
+    it "preserves ?sort= across pagination links" do
+      u = create(:user)
+      51.times { |i| create(:challenge, user: u, title: "C#{i}") }
+
+      get root_path(sort: "popular")
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("sort=popular")
+      expect(response.body).to include("page=2")
+    end
+  end
 end

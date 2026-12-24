@@ -1,7 +1,31 @@
 <div class="grid_7">
 
+    <h3 id="getting-started"><b>Getting Started</b></h3>
+    <ol>
+        <li><b>Install &amp; configure</b>: run <code>gem install vimgolf</code>, sign in to copy your key, and run <code>vimgolf setup</code> (or use the Docker client below &mdash; no Ruby needed).</li>
+        <li><b>Launch a challenge</b>: <code>vimgolf put 5192f96ad8df110002000002</code>
+            <p style="margin:0.3em 0">Start file (<i>Words in parens</i>):</p>
+<pre>one two
+three</pre>
+            <p style="margin:0.3em 0">Target file:</p>
+<pre>(one) (two)
+(three)</pre>
+        </li>
+        <li><b>Edit &amp; save in pure Vim</b>: Vim launches with VimGolf's standard <code>.vimrc</code> (no plugins) and records every keystroke. For example, <code>ciw(&lt;C-R&gt;")&lt;Esc&gt;W.j0.</code> wraps each word, and <b><code>ZZ</code></b> saves &amp; quits in 2 strokes (2 strokes shorter than <code>:wq&lt;CR&gt;</code>!).</li>
+        <li><b>Climb the ladder</b>: submitting a valid solution unlocks all solutions equal to or one tier better than yours. Study the unlocked tricks, retry (<code>[w]</code>), and work your way up to <b>#1</b>!</li>
+    </ol>
+
+    <p><b>Starter challenges to try first:</b></p>
+    <ul>
+        <li><%= link_to "Words in parens", challenge_path("5192f96ad8df110002000002") %> &mdash; tiny 2-line warmup (<code>ciw</code>, <code>.</code> repeat)</li>
+        <li><%= link_to "Change the content of a string", challenge_path("4d1a71b5b8cb340932000109") %> &mdash; text objects (<code>ci"</code>)</li>
+        <li><%= link_to "Search and Replace 0", challenge_path("4d1a8bf2b8cb3409320002c4") %> &mdash; <code>:%s</code> basics</li>
+        <li><%= link_to "Simple text editing with Vim", challenge_path("4d1a34ccfa85f32065000004") %> &mdash; classic multi-line editing</li>
+    </ul>
+
     <h3><b>Changelog</b> <a href="https://github.com/igrigorik/vimgolf/commits/master">(details)</a></h3>
     <ul>
+        <li><b>Dec 23, 2026</b>: upgraded to Rails 8.1 / Ruby 3.4, Propshaft &amp; Solid Cache on Google Cloud Run + Cloud SQL PG 17; added homepage sorting, <code>/challenges.json</code>, <code>/recent</code> feed, API key rotation, self-service account deletion, copy buttons, and Vim 9.x keylog fixes</li>
         <li><b>May 28, 2021</b>: shipped v0.5.0 with support for HTTPS</li>
         <li><b>May 06, 2021</b>: site performance improvements: migrated from MongoDB Atlas to Active Record on Postgres backend (<a href="https://twitter.com/igrigorik/status/1390690636932599818">charts</a>)</li>
         <li><b>Apr 07, 2021</b>: switched avatars to identicons, since Twitter profile pictures are no longer accessible by an easy URL (need better fix)</li>
@@ -70,7 +94,7 @@
     <h3><b>Setup Tips &amp; Tricks</b></h3>
     <ul>
         <li><b>Golfing through a proxy:</b> set your "<b>http_proxy</b>" environment variable to URL of proxy</li>
-        <li><b>Custom diff's &amp; flags:</b> set your "<b>DIFF</b>" environment variable (<a href="https://github.com/igrigorik/vimgolf/commit/d69469a93b404c4358b23fc1c4c7556a9563577e">d6946</a>)</li>
+        <li><b>Custom diff's &amp; flags:</b> set your "<b>GOLFSHOWDIFF</b>" environment variable (<a href="https://github.com/igrigorik/vimgolf/commit/d69469a93b404c4358b23fc1c4c7556a9563577e">d6946</a>)</li>
         <li><b>Golfing without ruby installation:</b> <a href="https://github.com/filbranden/vimgolf/pkgs/container/vimgolf">use docker</a><br />
           <code>docker run --rm -it -e "key=YOUR_VIMGOLF_KEY" ghcr.io/filbranden/vimgolf challenge_ID</code>
         </li>
@@ -78,7 +102,7 @@
 
     </ul>
 
-    <p><b>Windows users:</b> To compete you will need to make sure that you can launch <b>"vim"</b> from your command prompt. </a>.</p>
+    <p><b>Windows users:</b> To compete you will need to make sure that you can launch <b>"vim"</b> from your command prompt.</p>
 
 </div>
 
@@ -86,7 +110,6 @@
  <h3>Getting in touch</h3>
  <ul>
     <li><b><a href="https://twitter.com/vimgolf">@vimgolf</a></b> on twitter</li>
-    <li><b>#VimGolf</b> on freenode (IRC)</li>
     <li><a href="https://github.com/igrigorik/vimgolf/issues">Open issues on GitHub</a></li>
     <li><a href="https://github.com/igrigorik/vimgolf">CLI source code on Github</a></li>
  </ul>

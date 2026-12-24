@@ -277,6 +277,75 @@ describe VimGolf do
       end
     end
   end
+
+  it "collapses doubled <C-C> pairs from Vim -W logs without collapsing single <C-C>" do
+    cases = [
+      ["i\x03\x03ZZ".b, "i\x03ZZ".b, "i<C-C>ZZ", 4],
+      ["i\x03\x03\x03\x03ZZ".b, "i\x03\x03ZZ".b, "i<C-C><C-C>ZZ", 5],
+      [":foo\x03ZZ".b, ":foo\x03ZZ".b, ":foo<C-C>ZZ", 7]
+    ]
+
+    cases.each do |raw_log, expected_upload, expected_display, expected_score|
+      Dir.mktmpdir('vimgolf_ctrlc_') do |tmpdir|
+        ClimateControl.modify HOME: tmpdir do
+          FileUtils.mkdir_p(File.join(tmpdir, '.vimgolf'))
+          File.write(
+            File.join(tmpdir, '.vimgolf', 'config.yaml'),
+            "---\nkey: abcdefghijklmnopqrstuvwxyz012345\n"
+          )
+
+          fake_vim = File.join(tmpdir, 'fake_vim.rb')
+          File.write(fake_vim, <<~RUBY)
+            log_path = ARGV[ARGV.index('-W') + 1]
+            work_path = ARGV.last
+            File.write(work_path, "out\\n")
+            IO.binwrite(log_path, #{raw_log.inspect}.b)
+          RUBY
+
+          VimGolf::CLI.initialize_ui
+          stub_const('VimGolf::CLI::GOLFVIM', "#{RbConfig.ruby} #{fake_vim}")
+
+          stub_request(:get, "#{VimGolf::GOLFHOST}/challenges/8v90deadbeef000012345678.json")
+            .to_return(
+              status: 200,
+              headers: { content_type: 'application/json' },
+              body: {
+                in: { 'data' => "in\n", 'type' => 'txt' },
+                out: { 'data' => "out\n", 'type' => 'txt' },
+                client: Vimgolf::VERSION
+              }.to_json
+            )
+          post_req = stub_request(:post, "#{VimGolf::GOLFHOST}/entry.json")
+                     .with(
+                       body: URI.encode_www_form(
+                         {
+                           challenge_id: '8v90deadbeef000012345678',
+                           apikey: 'abcdefghijklmnopqrstuvwxyz012345',
+                           entry: expected_upload
+                         }
+                       ),
+                       headers: { accept: 'application/json' }
+                     ).to_return(
+                       status: 200,
+                       headers: { content_type: 'application/json' },
+                       body: { status: 'ok' }.to_json
+                     )
+
+          expect(VimGolf.ui).to receive(:ask_question)
+            .with('Choice> ', type: :warn, choices: [:w, :x, :retry, :quit])
+            .and_return(:x)
+
+          out = capture_stdout do
+            VimGolf::CLI.start(['put', '8v90deadbeef000012345678'])
+          end
+
+          expect(post_req).to have_been_requested
+          expect(out).to include("Here are your keystrokes:\n#{expected_display}\n")
+          expect(out).to include("Your score: #{expected_score}")
+        end
+      end
+    end
+  end
 end
 
 WebMock.allow_net_connect!

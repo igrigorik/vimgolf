@@ -207,4 +207,54 @@ describe "Wave 3 web features and account management", type: :request do
       expect(User.exists?(placeholder.id)).to be true
     end
   end
+
+  describe "personal best, rank, and percentile (#254)" do
+    def sign_in_via_github(uid:, nickname:, name: "Golfer")
+      OmniAuth.config.test_mode = true
+      OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+        provider: "github",
+        uid: uid.to_s,
+        info: { nickname: nickname, name: name, image: nil }
+      )
+      post "/auth/github/callback"
+      User.find_by!(provider: "github", uid: uid)
+    end
+
+    it "shows 100th percentile for sole and tied-#1 players and hides the banner from guests and non-competitors" do
+      challenge = create(:challenge)
+      p1 = sign_in_via_github(uid: 9201, nickname: "first_player")
+      challenge.entries.create!(user: p1, script: "ddZZ", score: 4, created_at: Time.utc(2026, 1, 1))
+
+      get challenge_path(challenge.urlkey)
+      expect(response.body).to include("Your Best:")
+      expect(response.body).to include("Rank <b>#1</b> of 1")
+      expect(response.body).to include("100th</b> percentile")
+
+      # Second player ties score 4 -> both get 100th percentile (0 golfers beat their score).
+      p2 = sign_in_via_github(uid: 9202, nickname: "tied_player")
+      challenge.entries.create!(user: p2, script: "ddZZ", score: 4, created_at: Time.utc(2026, 1, 2))
+
+      get challenge_path(challenge.urlkey)
+      expect(response.body).to include("Rank <b>#2</b> of 2")
+      expect(response.body).to include("100th</b> percentile")
+
+      # Third player scores worse -> 0th percentile; no fragment-cache bleed.
+      p3 = sign_in_via_github(uid: 9203, nickname: "third_player")
+      challenge.entries.create!(user: p3, script: "ddddddZZ", score: 8, created_at: Time.utc(2026, 1, 3))
+
+      get challenge_path(challenge.urlkey)
+      expect(response.body).to include("Rank <b>#3</b> of 3")
+      expect(response.body).to include("0th</b> percentile")
+
+      # Non-competitor sees no banner.
+      sign_in_via_github(uid: 9204, nickname: "observer")
+      get challenge_path(challenge.urlkey)
+      expect(response.body).not_to include("Your Best:")
+
+      # Guest sees no banner.
+      delete signout_path
+      get challenge_path(challenge.urlkey)
+      expect(response.body).not_to include("Your Best:")
+    end
+  end
 end

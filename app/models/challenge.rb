@@ -113,6 +113,46 @@ class Challenge < ApplicationRecord
     entries.where(user_id: player_id, best: true).pick(:score)
   end
 
+  def player_standing(player)
+    return nil unless player
+
+    sql = self.class.sanitize_sql_array([<<~SQL.squish, id, player.id])
+      SELECT
+        me.score,
+        (
+          SELECT COUNT(*) + 1
+          FROM entries b
+          WHERE b.challenge_id = me.challenge_id
+            AND b.best = TRUE
+            AND (b.score, b.created_at, b.id) < (me.score, me.created_at, me.id)
+        ) AS position,
+        (
+          SELECT COUNT(*)
+          FROM entries b
+          WHERE b.challenge_id = me.challenge_id
+            AND b.best = TRUE
+            AND b.score < me.score
+        ) AS better_count
+      FROM entries me
+      WHERE me.challenge_id = ? AND me.user_id = ? AND me.best = TRUE
+      LIMIT 1
+    SQL
+
+    row = self.class.connection.select_rows(sql).first
+    return nil unless row
+
+    score, position, better_count = row.map(&:to_i)
+    total = [users_count.to_i, 1].max
+    percentile = total <= 1 ? 100 : ((((total - 1 - better_count) * 100.0) / (total - 1))).round
+
+    {
+      score: score,
+      position: position,
+      total_players: total,
+      percentile: percentile
+    }
+  end
+
   def bellow_score(score)
     entries.where(best: true).where("score < ?", score).maximum(:score) || 0
   end

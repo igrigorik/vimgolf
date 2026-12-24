@@ -67,6 +67,15 @@ class User < ApplicationRecord
     ADMINS.include?(nickname.to_s.downcase)
   end
 
+  def regenerate_key!
+    new_key = loop do
+      candidate = SecureRandom.hex
+      break candidate if candidate != key && !self.class.exists?(key: candidate)
+    end
+    update!(key: new_key)
+    new_key
+  end
+
   def played_challenges_count
     entries.where(best: true).count
   end

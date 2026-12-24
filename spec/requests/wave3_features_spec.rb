@@ -394,4 +394,19 @@ describe "Wave 3 web features and account management", type: :request do
       expect(Entry.exists?(top_entry.id)).to be false
     end
   end
+
+  describe "Getting Started guide on /about (#386)" do
+    it "renders the walkthrough, starter challenge links, and updated setup tips without stray HTML" do
+      get about_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Getting Started")
+      expect(response.body).to include("5192f96ad8df110002000002")
+      expect(response.body).to include("4d1a71b5b8cb340932000109")
+      expect(response.body).to include("4d1a8bf2b8cb3409320002c4")
+      expect(response.body).to include("4d1a34ccfa85f32065000004")
+      expect(response.body).to include("GOLFSHOWDIFF")
+      expect(response.body).not_to include("command prompt. </a>.")
+      expect(response.body).not_to include("freenode")
+    end
+  end
 end

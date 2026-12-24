@@ -19,6 +19,21 @@ class Challenge < ApplicationRecord
 
   scope :for_listing, -> { select(LIST_COLUMNS).order(created_at: :desc, id: :desc) }
 
+  SORTS = %w[newest popular easiest hardest].freeze
+
+  def self.sorted_for_listing(sort)
+    case sort.to_s
+    when "popular"
+      for_listing.reorder(users_count: :desc, entries_count: :desc, id: :desc)
+    when "easiest"
+      for_listing.where.not(best_score: nil).reorder(best_score: :asc, users_count: :desc, id: :desc)
+    when "hardest"
+      for_listing.where.not(best_score: nil).reorder(best_score: :desc, users_count: :desc, id: :desc)
+    else
+      for_listing
+    end
+  end
+
   # Define a 'urlkey' that mimics MongoDB ids, for compatibility with challenge
   # URLs before the conversion from MongoDB.
   #

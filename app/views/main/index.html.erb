@@ -4,6 +4,22 @@
 </h2>
 
 <h3><b>Open VimGolf challenges</b></h3>
+<p style="margin-bottom:1em; font-size:0.9em">
+  Sort:
+  <% [
+    ["newest", "Newest", root_path],
+    ["popular", "Most Played", root_path(sort: "popular")],
+    ["easiest", "Shortest Score", root_path(sort: "easiest")],
+    ["hardest", "Longest Score", root_path(sort: "hardest")]
+  ].each_with_index do |(key, label, path), idx| %>
+    <%= " | " if idx > 0 %>
+    <% if @sort == key %>
+      <b><%= label %></b>
+    <% else %>
+      <%= link_to label, path %>
+    <% end %>
+  <% end %>
+</p>
 
 <%= render partial: "shared/challenge", collection: @challenges, as: :challenge %>
 

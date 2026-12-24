@@ -1,6 +1,6 @@
 <div>
     <h5 class="challenge">
-      <%= link_to challenge.title, challenge_path(challenge.urlkey) %> - <%= challenge.entries_count %> entries
+      <%= link_to challenge.title, challenge_path(challenge.urlkey) %> - <%= challenge.entries_count %> entries<% if challenge.best_score %> (best: <%= challenge.best_score %>)<% end %>
     </h5>
     <p><%= challenge.description %></p>
 </div>

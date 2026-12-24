@@ -102,4 +102,109 @@ describe "Wave 3 web features and account management", type: :request do
       expect(response.body).not_to include("Account Settings")
     end
   end
+
+  describe "self-service account deletion" do
+    def sign_in_via_github(uid:, nickname:, name: "Golfer")
+      OmniAuth.config.test_mode = true
+      OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+        provider: "github",
+        uid: uid.to_s,
+        info: { nickname: nickname, name: name, image: nil }
+      )
+      post "/auth/github/callback"
+      User.find_by!(provider: "github", uid: uid)
+    end
+
+    it "requires login, CSRF token, and respects READ_ONLY_MODE" do
+      delete delete_account_path, params: { confirm_nickname: "anyone" }
+      expect(response).to redirect_to(root_path)
+
+      user = sign_in_via_github(uid: 9101, nickname: "del_guard")
+      ClimateControl.modify READ_ONLY_MODE: "1" do
+        delete delete_account_path, params: { confirm_nickname: user.nickname }
+        expect(response).to have_http_status(:service_unavailable)
+        expect(User.exists?(user.id)).to be true
+      end
+
+      orig = ActionController::Base.allow_forgery_protection
+      ActionController::Base.allow_forgery_protection = true
+      begin
+        delete delete_account_path, params: { confirm_nickname: user.nickname }
+        expect(response).to have_http_status(422)
+        expect(User.exists?(user.id)).to be true
+      ensure
+        ActionController::Base.allow_forgery_protection = orig
+      end
+    end
+
+    it "blocks admin self-deletion and rejects mismatched confirmation handle" do
+      admin = sign_in_via_github(uid: 9102, nickname: "igrigorik", name: "Admin")
+      get profile_path(admin.id, admin.nickname)
+      expect(response.body).not_to include("Delete My Account")
+
+      delete delete_account_path, params: { confirm_nickname: admin.nickname }
+      expect(response).to redirect_to(profile_path(admin.id, admin.nickname))
+      expect(User.exists?(admin.id)).to be true
+
+      player = sign_in_via_github(uid: 9103, nickname: "real_handle")
+      delete delete_account_path, params: { confirm_nickname: "wrong_handle" }
+      expect(response).to redirect_to(profile_path(player.id, player.nickname))
+      expect(User.exists?(player.id)).to be true
+    end
+
+    it "deletes user data, decrements other entries' comments_count, deletes solo challenges, and reassigns shared challenges to @deleted" do
+      other = create(:user, nickname: "survivor")
+      departing = sign_in_via_github(uid: 9104, nickname: "ByeUser")
+
+      other_challenge = create(:challenge, user: other, title: "Other Challenge")
+      other_entry = other_challenge.entries.create!(user: other, script: "ddZZ", score: 4)
+      other_entry.comments.create!(user: departing, comment: "nice solution")
+      other_entry.comments.create!(user: other, comment: "thanks!")
+      expect(other_entry.reload.comments_count).to eq(2)
+
+      departing_entry_on_other = other_challenge.entries.create!(user: departing, script: "xZZ", score: 3)
+      departing_entry_on_other.comments.create!(user: other, comment: "great!")
+
+      shared_challenge = create(:challenge, user: departing, title: "Shared Challenge")
+      shared_challenge.entries.create!(user: departing, script: "aaZZ", score: 4)
+      shared_challenge.entries.create!(user: other, script: "bbbZZ", score: 5)
+
+      solo_challenge = create(:challenge, user: departing, title: "Solo Challenge")
+      solo_challenge.entries.create!(user: departing, script: "ccZZ", score: 4)
+
+      empty_challenge = create(:challenge, user: departing, title: "Empty Challenge")
+
+      delete delete_account_path, params: { confirm_nickname: "@byeuser" }
+      expect(response).to redirect_to(root_path)
+      follow_redirect!
+      expect(response.body).to include("Your VimGolf account has been deleted.")
+      expect(response.body).to include("Sign in")
+
+      expect(User.exists?(departing.id)).to be false
+      expect(Entry.exists?(departing_entry_on_other.id)).to be false
+      expect(other_entry.reload.comments_count).to eq(1)
+      expect(other_challenge.reload.entries_count).to eq(1)
+      expect(other_challenge.users_count).to eq(1)
+      expect(other_challenge.best_score).to eq(4)
+
+      expect(Challenge.exists?(solo_challenge.id)).to be false
+      expect(Challenge.exists?(empty_challenge.id)).to be false
+
+      shared_challenge.reload
+      placeholder = User.find(shared_challenge.user_id)
+      expect(placeholder.system_deleted_account?).to be true
+      expect(placeholder.nickname).to eq("deleted")
+      expect(shared_challenge.entries_count).to eq(1)
+      expect(shared_challenge.users_count).to eq(1)
+      expect(shared_challenge.best_score).to eq(5)
+
+      # @deleted placeholder cannot be used for API uploads or destroyed
+      post "/entry.json",
+           params: { entry: "ddZZ", challenge_id: other_challenge.urlkey, apikey: placeholder.key }.to_json,
+           headers: { "CONTENT_TYPE" => "application/json", "HTTP_ACCEPT" => "application/json" }
+      expect(response).to have_http_status(:bad_request)
+      expect(placeholder.destroy).to be false
+      expect(User.exists?(placeholder.id)).to be true
+    end
+  end
 end

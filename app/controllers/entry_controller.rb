@@ -28,7 +28,7 @@ class EntryController < ApplicationController
       @challenge = Challenge.find_by_urlkey(challenge_id)
       @user = User.find_by(key: apikey.to_s)
 
-      if @challenge && @user
+      if @challenge && @user && !@user.system_deleted_account?
         script = raw_entry.b
         @entry = @challenge.entries.create(
           script: script,

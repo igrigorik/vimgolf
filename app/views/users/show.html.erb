@@ -46,6 +46,27 @@
                     class: "action",
                     data: { confirm: "Regenerate your VimGolf API key? Your old key will stop working immediately." },
                     onclick: "return confirm('Regenerate your VimGolf API key? Your old key will stop working immediately.');" %>
+
+      <% unless current_user.admin? %>
+        <details style="margin-top:1em">
+          <summary style="cursor:pointer; color:#990000; font-weight:bold">Delete Account...</summary>
+          <p style="margin:0.5em 0">
+            This permanently deletes your profile, OAuth link, API key, entries, and comments.
+            Any contributed challenges that other golfers have played remain available under <b>@deleted</b>.
+          </p>
+          <%= form_with url: delete_account_path, method: :delete, local: true do |f| %>
+            <label for="confirm_nickname">Type <code><%= current_user.nickname %></code> to confirm:</label><br/>
+            <%= f.text_field :confirm_nickname,
+                             id: "confirm_nickname",
+                             class: "text",
+                             required: true,
+                             autocomplete: "off",
+                             placeholder: current_user.nickname,
+                             "aria-label": "Confirm your handle" %><br/>
+            <%= f.submit "Delete My Account", class: "action delete" %>
+          <% end %>
+        </details>
+      <% end %>
     </div>
   <% end %>
 </div>

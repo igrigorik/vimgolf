@@ -1,6 +1,6 @@
 class UsersController < ApplicationController
-  before_action :reject_in_read_only_mode, only: [:regenerate_key]
-  before_action :login, only: [:regenerate_key]
+  before_action :reject_in_read_only_mode, only: [:regenerate_key, :destroy]
+  before_action :login, only: [:regenerate_key, :destroy]
 
   def show
     user = User.find_by(id: params[:id], nickname: params[:username]) ||
@@ -24,5 +24,23 @@ class UsersController < ApplicationController
     current_user.regenerate_key!
     redirect_to profile_path(current_user.id, current_user.nickname),
                 notice: "Your VimGolf API key has been regenerated. Re-run 'vimgolf setup' in your terminal."
+  end
+
+  def destroy
+    if current_user.admin?
+      return redirect_to profile_path(current_user.id, current_user.nickname),
+                         alert: "Moderator accounts cannot be self-deleted while listed in ADMINS."
+    end
+
+    typed = params[:confirm_nickname].to_s.strip.sub(/\A@/, "")
+    unless typed.casecmp?(current_user.nickname)
+      return redirect_to profile_path(current_user.id, current_user.nickname),
+                         alert: "Confirmation handle did not match @#{current_user.nickname}. Account was not deleted."
+    end
+
+    current_user.destroy!
+    Rails.cache.delete("global_stats")
+    reset_session
+    redirect_to root_path, notice: "Your VimGolf account has been deleted."
   end
 end

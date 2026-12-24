@@ -140,7 +140,13 @@ module VimGolf
         system(*vimcmd) # assembled as an array, bypasses the shell
 
         if $?.exitstatus.zero?
-          log = Keylog.new(IO.binread(challenge.log_path))
+          # Vim intentionally writes `<C-C>` (\x03) twice to `-W` in Normal/Insert/Visual
+          # modes (vim/vim#11541). Collapse `\x03\x03` pairs back to `\x03` client-side so
+          # local and uploaded scores match without altering historical DB display (#224).
+          raw_log = IO.binread(challenge.log_path)
+          normalized_log = raw_log.gsub("\x03\x03".b, "\x03".b)
+          IO.binwrite(challenge.log_path, normalized_log) if normalized_log != raw_log
+          log = Keylog.new(normalized_log)
 
           VimGolf.ui.info "\nHere are your keystrokes:"
           VimGolf.ui.print_log log

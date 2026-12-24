@@ -346,6 +346,131 @@ describe VimGolf do
       end
     end
   end
+
+  it "builds vim command properly for vim, nvim, gvim, and mvim" do
+    cli = VimGolf::CLI.new
+    challenge = double(
+      'challenge',
+      vimrc_path: '/tmp/vimgolf.vimrc',
+      log_path: '/tmp/golf.log',
+      work_path: '/tmp/work.txt'
+    )
+
+    stub_const('VimGolf::CLI::GOLFVIM', 'vim')
+    vim_cmd = cli.send(:build_vim_command, challenge)
+    expect(vim_cmd).to include('-Z')
+    expect(vim_cmd).not_to include('--nofork')
+    expect(vim_cmd.last).to eq('/tmp/work.txt')
+
+    ['nvim', '/opt/homebrew/bin/nvim', 'nvim --clean'].each do |nvim|
+      stub_const('VimGolf::CLI::GOLFVIM', nvim)
+      cmd = cli.send(:build_vim_command, challenge)
+      expect(cmd).not_to include('-Z')
+      expect(cmd).not_to include('--nofork')
+      expect(cmd.last).to eq('/tmp/work.txt')
+    end
+
+    ['/usr/bin/gvim', 'mvim'].each do |gui|
+      stub_const('VimGolf::CLI::GOLFVIM', gui)
+      cmd = cli.send(:build_vim_command, challenge)
+      expect(cmd).to include('-Z')
+      expect(cmd).to include('--nofork')
+      expect(cmd.last).to eq('/tmp/work.txt')
+    end
+  end
+
+  it "builds diff command from GOLFVIM by default and honors GOLFSHOWDIFF" do
+    cli = VimGolf::CLI.new
+    challenge = double(
+      'challenge',
+      work_path: '/tmp/work.txt',
+      output_path: '/tmp/output.txt'
+    )
+
+    stub_const('VimGolf::CLI::GOLFSHOWDIFF', nil)
+    stub_const('VimGolf::CLI::GOLFVIM', '/opt/homebrew/bin/nvim')
+    expect(cli.send(:build_diff_command, challenge)).to eq(
+      ['/opt/homebrew/bin/nvim', '-d', '-n', '/tmp/work.txt', '/tmp/output.txt']
+    )
+
+    stub_const('VimGolf::CLI::GOLFVIM', '/usr/bin/gvim')
+    expect(cli.send(:build_diff_command, challenge)).to eq(
+      ['/usr/bin/gvim', '-d', '-n', '--nofork', '/tmp/work.txt', '/tmp/output.txt']
+    )
+
+    stub_const('VimGolf::CLI::GOLFSHOWDIFF', 'diff -u')
+    expect(cli.send(:build_diff_command, challenge)).to eq(
+      ['diff', '-u', '/tmp/work.txt', '/tmp/output.txt']
+    )
+  end
+
+  it "omits -Z and preserves literal <C-C> pairs when GOLFVIM is nvim" do
+    Dir.mktmpdir('vimgolf_nvim_') do |tmpdir|
+      ClimateControl.modify HOME: tmpdir do
+        FileUtils.mkdir_p(File.join(tmpdir, '.vimgolf'))
+        File.write(
+          File.join(tmpdir, '.vimgolf', 'config.yaml'),
+          "---\nkey: abcdefghijklmnopqrstuvwxyz012345\n"
+        )
+
+        bin_dir = File.join(tmpdir, 'bin')
+        FileUtils.mkdir_p(bin_dir)
+        fake_nvim = File.join(bin_dir, 'nvim')
+        args_file = File.join(tmpdir, 'args.txt')
+        File.write(fake_nvim, <<~RUBY)
+          #!#{RbConfig.ruby}
+          File.write(#{args_file.inspect}, ARGV.join("\\n"))
+          log_path = ARGV[ARGV.index('-W') + 1]
+          work_path = ARGV.last
+          File.write(work_path, "out\\n")
+          IO.binwrite(log_path, "i\\x03\\x03ZZ".b)
+        RUBY
+        File.chmod(0o755, fake_nvim)
+
+        VimGolf::CLI.initialize_ui
+        stub_const('VimGolf::CLI::GOLFVIM', fake_nvim)
+
+        stub_request(:get, "#{VimGolf::GOLFHOST}/challenges/8v90deadbeef000012345678.json")
+          .to_return(
+            status: 200,
+            headers: { content_type: 'application/json' },
+            body: {
+              in: { 'data' => "in\n", 'type' => 'txt' },
+              out: { 'data' => "out\n", 'type' => 'txt' },
+              client: Vimgolf::VERSION
+            }.to_json
+          )
+        post_req = stub_request(:post, "#{VimGolf::GOLFHOST}/entry.json")
+                   .with(
+                     body: URI.encode_www_form(
+                       {
+                         challenge_id: '8v90deadbeef000012345678',
+                         apikey: 'abcdefghijklmnopqrstuvwxyz012345',
+                         entry: "i\x03\x03ZZ".b
+                       }
+                     ),
+                     headers: { accept: 'application/json' }
+                   ).to_return(
+                     status: 200,
+                     headers: { content_type: 'application/json' },
+                     body: { status: 'ok' }.to_json
+                   )
+
+        expect(VimGolf.ui).to receive(:ask_question)
+          .with('Choice> ', type: :warn, choices: [:w, :x, :retry, :quit])
+          .and_return(:x)
+
+        out = capture_stdout do
+          VimGolf::CLI.start(['put', '8v90deadbeef000012345678'])
+        end
+
+        expect(File.read(args_file).split("\n")).not_to include('-Z')
+        expect(post_req).to have_been_requested
+        expect(out).to include("Here are your keystrokes:\ni<C-C><C-C>ZZ\n")
+        expect(out).to include("Your score: 5")
+      end
+    end
+  end
 end
 
 WebMock.allow_net_connect!

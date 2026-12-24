@@ -2,7 +2,7 @@ module VimGolf
 
   GOLFDEBUG    = ENV['GOLFDEBUG'].to_sym rescue false
   GOLFHOST     = ENV['GOLFHOST']     || "https://www.vimgolf.com"
-  GOLFSHOWDIFF = ENV['GOLFSHOWDIFF'] || 'vim -d -n'
+  GOLFSHOWDIFF = ENV['GOLFSHOWDIFF']
   GOLFVIM      = ENV['GOLFVIM']      || 'vim'
 
   class Error
@@ -132,10 +132,7 @@ module VimGolf
         # -u vimrc   - load vimgolf .vimrc to level the playing field
         # -U NONE    - don't load .gvimrc
         # -W logfile - keylog file (overwrites if already exists)
-        vimcmd = GOLFVIM.shellsplit + %W{-Z -n --noplugin -i NONE +0 -u #{challenge.vimrc_path} -U NONE -W #{challenge.log_path} #{challenge.work_path}}
-        if GOLFVIM == "gvim"
-          vimcmd += %W{ --nofork}
-        end
+        vimcmd = build_vim_command(challenge)
         debug(vimcmd)
         system(*vimcmd) # assembled as an array, bypasses the shell
 
@@ -143,8 +140,9 @@ module VimGolf
           # Vim intentionally writes `<C-C>` (\x03) twice to `-W` in Normal/Insert/Visual
           # modes (vim/vim#11541). Collapse `\x03\x03` pairs back to `\x03` client-side so
           # local and uploaded scores match without altering historical DB display (#224).
+          # Neovim writes `<C-C>` once (`src/nvim/input.c`), so skip normalization for nvim.
           raw_log = IO.binread(challenge.log_path)
-          normalized_log = raw_log.gsub("\x03\x03".b, "\x03".b)
+          normalized_log = vim_executable == "nvim" ? raw_log : raw_log.gsub("\x03\x03".b, "\x03".b)
           IO.binwrite(challenge.log_path, normalized_log) if normalized_log != raw_log
           log = Keylog.new(normalized_log)
 
@@ -165,7 +163,7 @@ module VimGolf
                                   :choices   => [:diff, :retry, :quit]
               when :diff
                 VimGolf.ui.warn "Showing vimdiff of your attempt (left) and correct output (right)"
-                system(*GOLFSHOWDIFF.shellsplit + [challenge.work_path, challenge.output_path])
+                system(*build_diff_command(challenge))
               when :retry
                 VimGolf.ui.warn "Retrying current challenge..."
                 raise RetryException
@@ -242,6 +240,37 @@ module VimGolf
         VimGolf.ui.error "Uh oh, upload failed. You're not cheating are you? :-)"
         nil
       end
+    end
+
+    def vim_executable(vim_args = GOLFVIM.shellsplit)
+      File.basename(vim_args.first.to_s)
+    end
+
+    def build_vim_command(challenge)
+      vim_args = GOLFVIM.shellsplit
+      exe = vim_executable(vim_args)
+
+      flags = []
+      # Neovim 0.5+ removed -Z (restricted mode); see #304 / #346.
+      flags << "-Z" unless exe == "nvim"
+      flags.concat(%W[-n --noplugin -i NONE +0 -u #{challenge.vimrc_path} -U NONE -W #{challenge.log_path}])
+      flags << "--nofork" if exe == "gvim" || exe == "mvim"
+
+      vim_args + flags + [challenge.work_path]
+    end
+
+    def build_diff_command(challenge)
+      diff_args =
+        if GOLFSHOWDIFF && !GOLFSHOWDIFF.strip.empty?
+          GOLFSHOWDIFF.shellsplit
+        else
+          vim_args = GOLFVIM.shellsplit
+          exe = vim_executable(vim_args)
+          extra = (exe == "gvim" || exe == "mvim") ? %w[-d -n --nofork] : %w[-d -n]
+          vim_args + extra
+        end
+
+      diff_args + [challenge.work_path, challenge.output_path]
     end
 
     def debug(msg)

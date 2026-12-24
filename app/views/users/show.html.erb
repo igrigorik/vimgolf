@@ -35,4 +35,17 @@
 
   <h2 style="padding:0em;margin:1em 1.5em 0.5em 1.5em">entered into <b class="stat"><%= @played_count %></b> challenges</h2>
   <h2 style="padding:0em;margin:0.5em 1.5em">contributed <b class="stat"><%= @contributed.size %></b> challenges</h2>
+
+  <% if current_user && current_user.id == @player.id %>
+    <div class="info" style="margin-top:1.5em">
+      <h5 style="margin-top:0"><b>Account Settings</b></h5>
+      <p style="margin-bottom:0.5em">If your CLI key was exposed, regenerate it below. You'll need to re-run <code>vimgolf setup</code> in your terminal.</p>
+      <%= button_to "Regenerate VimGolf Key",
+                    regenerate_account_key_path,
+                    method: :post,
+                    class: "action",
+                    data: { confirm: "Regenerate your VimGolf API key? Your old key will stop working immediately." },
+                    onclick: "return confirm('Regenerate your VimGolf API key? Your old key will stop working immediately.');" %>
+    </div>
+  <% end %>
 </div>

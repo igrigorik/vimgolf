@@ -56,6 +56,12 @@
 <% end %>
 
   <div id="content" class="container_12 clearfix">
+    <% if flash[:notice].present? %>
+      <div class="grid_12"><div class="success"><%= flash[:notice] %></div></div>
+    <% end %>
+    <% if flash[:alert].present? %>
+      <div class="grid_12"><div class="error"><%= flash[:alert] %></div></div>
+    <% end %>
     <%= yield %>
   </div>
 

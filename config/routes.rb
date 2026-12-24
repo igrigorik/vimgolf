@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   get "/feed", to: "main#feed", defaults: { format: "rss" }
   get "/about", to: "main#about"
 
+  post "/account/regenerate_key", to: "users#regenerate_key", as: :regenerate_account_key
   get "/:id/:username", to: "users#show", as: :profile, constraints: { username: /[^\/]+/ }
 
   root to: "main#index"

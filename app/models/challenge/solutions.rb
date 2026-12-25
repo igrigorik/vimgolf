@@ -2,6 +2,12 @@ class Challenge
   class Solutions
     PER_PAGE = 100
 
+    SolutionGroup = Struct.new(:pioneer, :duplicates, :own_duplicate) do
+      def hidden_duplicates
+        own_duplicate ? duplicates.reject { |d| d.id == own_duplicate.id } : duplicates
+      end
+    end
+
     attr_reader :challenge, :viewer, :page
 
     def initialize(challenge, viewer, page = 1)
@@ -19,6 +25,39 @@ class Challenge
       entries.each_with_index do |entry, index|
         yield RankedEntry.new(entry, start_pos + index)
       end
+    end
+
+    def each_group(&block)
+      page_groups.each(&block)
+    end
+
+    def page_groups
+      return @page_groups if defined?(@page_groups)
+
+      slice = grouped_index.slice((page - 1) * PER_PAGE, PER_PAGE) || []
+      return @page_groups = [] if slice.empty?
+
+      entry_ids = slice.flat_map { |group| group.map(&:first) }
+      loaded = Entry.where(id: entry_ids)
+                    .preload(:user, comments: :user)
+                    .index_by(&:id)
+
+      @page_groups = slice.filter_map do |group|
+        ranked = group.filter_map do |entry_id, position|
+          entry = loaded[entry_id]
+          RankedEntry.new(entry, position) if entry
+        end
+        next if ranked.empty?
+
+        pioneer = ranked.first
+        duplicates = ranked[1..]
+        own_duplicate = viewer ? duplicates.find { |d| d.owner?(viewer) } : nil
+        SolutionGroup.new(pioneer, duplicates, own_duplicate)
+      end
+    end
+
+    def groups_count
+      grouped_index.size
     end
 
     def entries
@@ -78,9 +117,39 @@ class Challenge
 
     def paginated
       Kaminari
-        .paginate_array([], total_count: count_displayed)
+        .paginate_array([], total_count: groups_count)
         .page(page)
         .per(PER_PAGE)
+    end
+
+    private
+
+    # Group unlocked best=true entries by [score, script bytes] before pagination
+    # so identical solutions do not repeat across pages while keeping exact ranks.
+    def grouped_index
+      return @grouped_index if defined?(@grouped_index)
+      return @grouped_index = [] if visible_score.nil?
+
+      rows = challenge.displayed_solutions(visible_score)
+                      .select(:id, :score, :script)
+                      .to_a
+      base_pos = count_remaining + 1
+      groups_by_key = {}
+      ordered_groups = []
+
+      rows.each_with_index do |row, index|
+        key = [row.score, row.script.to_s.b]
+        item = [row.id, base_pos + index]
+        if (group = groups_by_key[key])
+          group << item
+        else
+          group = [item]
+          groups_by_key[key] = group
+          ordered_groups << group
+        end
+      end
+
+      @grouped_index = ordered_groups
     end
   end
 end

@@ -1,48 +1,207 @@
-<% submissions.each do |solution| %>
-  <div class="<%= submissions.highlight_owner? && solution.owner?(current_user) ? "note" : "success" %> clearfix">
+<% if submissions.respond_to?(:each_group) %>
+  <% submissions.each_group do |group| %>
+    <% solution = group.pioneer %>
+    <% has_dups = group.duplicates.any? %>
+    <% hidden_dups = group.hidden_duplicates %>
+    <div class="solution-group">
+      <div class="<%= submissions.highlight_owner? && solution.owner?(current_user) ? "note" : "success" %><%= " solution-group-head" if has_dups %> clearfix" data-entry-id="<%= solution.id %>">
+        <h6 style="margin-bottom:0.5em">
+          <a class="anchor" href="#<%= solution.id %>" name="<%= solution.id %>" id="<%= solution.id %>"><b>#<%= solution.position %></b></a>
+          <%= solution.user.name %> / <%= profile_link(solution.user) %> -
+          <b>Score: <%= solution.score %></b> -
+          <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+        </h6>
 
-  <h6 style="margin-bottom:0.5em">
-        <a class="anchor" href="#<%= solution.id %>" name="<%= solution.id %>"><b>#<%= solution.position %></b></a>
-        <%= solution.user.name %> / <%= profile_link(solution.user) %> -
-        <b>Score: <%= solution.score %></b> -
-        <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
-    </h6>
-
-<% cache [solution.entry, "keylog"] do %>
+        <% cache [solution.entry, "keylog"] do %>
 <pre style="margin-bottom:0">
 <% solution.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
 </pre>
-<% end %>
+        <% end %>
 
-  <% if solution.comments_count > 0 || solution.comments.loaded? %>
-    <% solution.comments.each do |c| %>
-      <p class="comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+        <% if solution.comments_count > 0 || solution.comments.loaded? %>
+          <% solution.comments.each do |c| %>
+            <p class="comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+          <% end %>
+        <% end %>
+
+        <p style="padding:0.5em 0 0 0; margin:0">
+          <b><%= pluralize solution.comments_count, "comment" %></b>
+          <% if current_user %>
+            - <a href="#" onclick="toggle('comments-<%= solution.id %>'); return false">
+            Comment<% if submissions.player_can_edit?(solution) %> / Edit<% end %>
+            </a>
+          <% end %>
+        </p>
+
+        <% if current_user %>
+          <div id="comments-<%= solution.id %>" class="comments">
+            <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, solution.id), local: true do |f| %>
+              <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
+              <div class="comments-actions">
+                <%= f.submit "Comment", class: "action comment-button" %>
+              </div>
+            <% end %>
+
+            <% if submissions.player_can_delete?(solution) %>
+              <div class="comments-actions" style="justify-content:flex-end">
+                <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, solution.id), method: :delete, form_class: "inline-form", class: "action delete" %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+
+      <% if has_dups %>
+        <% drawer_id = "dups-#{solution.id}" %>
+        <div class="duplicates-bar clearfix">
+          <span><%= pluralize(group.duplicates.size, "other user") %> had the same solution</span>
+          <% if hidden_dups.any? %>
+            <a href="#" class="duplicates-toggle" data-toggle-drawer="<%= drawer_id %>" aria-expanded="false" aria-controls="<%= drawer_id %>">show all</a>
+          <% end %>
+        </div>
+
+        <% if group.own_duplicate %>
+          <% own = group.own_duplicate %>
+          <div class="note duplicate-own-preview clearfix" data-entry-id="<%= own.id %>">
+            <div class="duplicate-row-header">
+              <span>
+                <a class="anchor" href="#<%= own.id %>" name="<%= own.id %>" id="<%= own.id %>"><b>#<%= own.position %></b></a>
+                <%= own.user.name %> / <%= profile_link(own.user) %>
+                <span class="duplicate-badge-you">your best &middot; matches #<%= solution.position %></span>
+              </span>
+              <span class="duplicate-row-date"><%= own.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+            </div>
+
+            <% if own.comments_count > 0 || own.comments.loaded? %>
+              <% own.comments.each do |c| %>
+                <p class="comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+              <% end %>
+            <% end %>
+
+            <p style="padding:0.35em 0 0 0; margin:0">
+              <b><%= pluralize own.comments_count, "comment" %></b>
+              <% if current_user %>
+                - <a href="#" onclick="toggle('comments-<%= own.id %>'); return false">
+                Comment<% if submissions.player_can_edit?(own) %> / Edit<% end %>
+                </a>
+              <% end %>
+            </p>
+
+            <% if current_user %>
+              <div id="comments-<%= own.id %>" class="comments">
+                <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, own.id), local: true do |f| %>
+                  <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
+                  <div class="comments-actions">
+                    <%= f.submit "Comment", class: "action comment-button" %>
+                  </div>
+                <% end %>
+
+                <% if submissions.player_can_delete?(own) %>
+                  <div class="comments-actions" style="justify-content:flex-end">
+                    <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, own.id), method: :delete, form_class: "inline-form", class: "action delete" %>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+
+        <% if hidden_dups.any? %>
+          <div id="<%= drawer_id %>" class="duplicates-drawer" style="display:none">
+            <% hidden_dups.each do |dup| %>
+              <div class="duplicate-row" data-entry-id="<%= dup.id %>">
+                <div class="duplicate-row-header">
+                  <span>
+                    <a class="anchor" href="#<%= dup.id %>" name="<%= dup.id %>" id="<%= dup.id %>"><b>#<%= dup.position %></b></a>
+                    <%= dup.user.name %> / <%= profile_link(dup.user) %>
+                    <% if dup.comments_count > 0 %>
+                      <span class="duplicate-badge-comment"><%= pluralize(dup.comments_count, "comment") %></span>
+                    <% end %>
+                  </span>
+                  <span class="duplicate-row-date"><%= dup.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+                </div>
+
+                <% if dup.comments_count > 0 || dup.comments.loaded? %>
+                  <% dup.comments.each do |c| %>
+                    <p class="comment duplicate-comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+                  <% end %>
+                <% end %>
+
+                <% if current_user %>
+                  <p class="duplicate-actions-link">
+                    <a href="#" onclick="toggle('comments-<%= dup.id %>'); return false">
+                      Comment<% if submissions.player_can_edit?(dup) %> / Edit<% end %>
+                    </a>
+                  </p>
+                  <div id="comments-<%= dup.id %>" class="comments">
+                    <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, dup.id), local: true do |f| %>
+                      <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
+                      <div class="comments-actions">
+                        <%= f.submit "Comment", class: "action comment-button" %>
+                      </div>
+                    <% end %>
+
+                    <% if submissions.player_can_delete?(dup) %>
+                      <div class="comments-actions" style="justify-content:flex-end">
+                        <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, dup.id), method: :delete, form_class: "inline-form", class: "action delete" %>
+                      </div>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+<% else %>
+  <% submissions.each do |solution| %>
+    <div class="<%= submissions.highlight_owner? && solution.owner?(current_user) ? "note" : "success" %> clearfix">
+
+    <h6 style="margin-bottom:0.5em">
+          <a class="anchor" href="#<%= solution.id %>" name="<%= solution.id %>"><b>#<%= solution.position %></b></a>
+          <%= solution.user.name %> / <%= profile_link(solution.user) %> -
+          <b>Score: <%= solution.score %></b> -
+          <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
+      </h6>
+
+  <% cache [solution.entry, "keylog"] do %>
+<pre style="margin-bottom:0">
+<% solution.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
+</pre>
+  <% end %>
+
+    <% if solution.comments_count > 0 || solution.comments.loaded? %>
+      <% solution.comments.each do |c| %>
+        <p class="comment"><%= profile_link(c.user) %>: <%= c.comment %></p>
+      <% end %>
     <% end %>
-  <% end %>
 
-<p style="padding:0.5em 0 0 0; margin:0">
-  <b><%= pluralize solution.comments_count, "comment" %></b>
-  <% if current_user %>
-    - <a href="#" onclick="toggle('comments-<%= solution.id %>'); return false">
-    Comment<% if submissions.player_can_edit?(solution) %> / Edit<% end %>
-    </a>
-  <% end %>
-</p>
+  <p style="padding:0.5em 0 0 0; margin:0">
+    <b><%= pluralize solution.comments_count, "comment" %></b>
+    <% if current_user %>
+      - <a href="#" onclick="toggle('comments-<%= solution.id %>'); return false">
+      Comment<% if submissions.player_can_edit?(solution) %> / Edit<% end %>
+      </a>
+    <% end %>
+  </p>
 
-<div id="comments-<%= solution.id %>" class="comments">
-  <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, solution.id), local: true do |f| %>
-    <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
-    <div class="comments-actions">
-      <%= f.submit "Comment", class: "action comment-button" %>
-    </div>
-  <% end %>
+  <div id="comments-<%= solution.id %>" class="comments">
+    <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, solution.id), local: true do |f| %>
+      <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
+      <div class="comments-actions">
+        <%= f.submit "Comment", class: "action comment-button" %>
+      </div>
+    <% end %>
 
-  <% if submissions.player_can_delete?(solution) %>
-    <div class="comments-actions" style="justify-content:flex-end">
-      <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, solution.id), method: :delete, form_class: "inline-form", class: "action delete" %>
-    </div>
-  <% end %>
-</div>
-
+    <% if submissions.player_can_delete?(solution) %>
+      <div class="comments-actions" style="justify-content:flex-end">
+        <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, solution.id), method: :delete, form_class: "inline-form", class: "action delete" %>
+      </div>
+    <% end %>
   </div>
+
+    </div>
+  <% end %>
 <% end %>

@@ -58,18 +58,21 @@ module VimGolf
       nil
     end
 
+    # Matches Vim's mod_mask_table[] / get_special_key_name() (src/misc2.c) and
+    # Neovim's src/nvim/keycodes.c: 0x08 (MOD_MASK_ALT) renders as M-, 0x10
+    # (MOD_MASK_META) renders as T-, and A- is an input alias only (#409).
     def modifier_prefix(mod)
       parts = []
-      parts << "M-" unless (mod & 0x10).zero?
+      parts << "M-" unless (mod & 0x08).zero?
+      parts << "T-" unless (mod & 0x10).zero?
       parts << "C-" unless (mod & 0x04).zero?
-      parts << "A-" unless (mod & 0x08).zero?
       parts << "S-" unless (mod & 0x02).zero?
-      parts << "D-" unless (mod & 0x80).zero?
       case mod & 0x60
       when 0x20 then parts << "2-"
       when 0x40 then parts << "3-"
       when 0x60 then parts << "4-"
       end
+      parts << "D-" unless (mod & 0x80).zero?
       parts.empty? ? nil : parts.join
     end
 

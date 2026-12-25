@@ -59,3 +59,65 @@ document.addEventListener("click", function(event) {
     }, 1500);
   });
 });
+
+function setDuplicateDrawerState(drawer, open) {
+  if (!drawer) return;
+  drawer.style.display = open ? "block" : "none";
+  var toggleLink = document.querySelector('[data-toggle-drawer="' + drawer.id + '"]');
+  if (toggleLink) {
+    toggleLink.textContent = open ? "hide all" : "show all";
+    toggleLink.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+}
+
+function revealDuplicateAnchor(hash) {
+  if (!hash || hash.length < 2) return;
+  var id = hash.charAt(0) === "#" ? hash.slice(1) : hash;
+  if (!/^\d+$/.test(id)) return;
+
+  var target = document.getElementById(id) || document.querySelector('[data-entry-id="' + id + '"]');
+  if (!target) return;
+
+  var drawer = target.closest ? target.closest(".duplicates-drawer") : null;
+  if (drawer && drawer.style.display !== "block") {
+    setDuplicateDrawerState(drawer, true);
+  }
+
+  var row = (target.closest && target.closest(".duplicate-row, .duplicate-own-preview, .success, .note")) || target;
+  row.classList.remove("duplicate-highlight");
+  void row.offsetWidth;
+  row.classList.add("duplicate-highlight");
+  if (row.scrollIntoView) {
+    row.scrollIntoView({ block: "center" });
+  }
+}
+
+document.addEventListener("click", function(event) {
+  var toggleLink = event.target.closest ? event.target.closest("[data-toggle-drawer]") : null;
+  if (toggleLink) {
+    event.preventDefault();
+    var drawerId = toggleLink.getAttribute("data-toggle-drawer");
+    var drawer = document.getElementById(drawerId);
+    if (!drawer) return;
+    setDuplicateDrawerState(drawer, drawer.style.display !== "block");
+    return;
+  }
+
+  var anchor = event.target.closest ? event.target.closest('a[href^="#"]') : null;
+  if (anchor) {
+    var href = anchor.getAttribute("href");
+    if (href && /^#\d+$/.test(href)) {
+      setTimeout(function() { revealDuplicateAnchor(href); }, 0);
+    }
+  }
+});
+
+document.addEventListener("DOMContentLoaded", function() {
+  if (window.location.hash) {
+    revealDuplicateAnchor(window.location.hash);
+  }
+});
+
+window.addEventListener("hashchange", function() {
+  revealDuplicateAnchor(window.location.hash);
+});

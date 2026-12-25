@@ -26,3 +26,7 @@ filetype on             " detect type of file
 filetype indent on      " load indent file for specific file type
 
 set t_RV=               " http://bugs.debian.org/608242, http://groups.google.com/group/vim_dev/browse_thread/thread/9770ea844cec3282
+
+if has('nvim')
+  set shell=/nonexistent  " guardrail against accidental :! / :terminal shell escapes (#408)
+endif

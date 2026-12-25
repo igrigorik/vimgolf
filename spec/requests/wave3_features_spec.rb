@@ -405,6 +405,12 @@ describe "Wave 3 web features and account management", type: :request do
       expect(response.body).to include("4d1a8bf2b8cb3409320002c4")
       expect(response.body).to include("4d1a34ccfa85f32065000004")
       expect(response.body).to include("GOLFSHOWDIFF")
+      expect(response.body).to include('id="rules"')
+      expect(response.body).to include("Neovim")
+      expect(response.body).to include("GOLFVIM=nvim")
+      expect(response.body).to include(":lua")
+      expect(response.body).to include("vim -Z")
+      expect(response.body).not_to include("IRC")
       expect(response.body).not_to include("command prompt. </a>.")
       expect(response.body).not_to include("freenode")
     end

@@ -88,6 +88,13 @@ describe VimGolf::Keylog do
     expect(VimGolf::Keylog.new("\x80\xfc\x20\x80\xfd\x2c").convert).to eql("<2-LeftMouse>")
     expect(VimGolf::Keylog.new("\x80\xfc\x04\x80\xfd\x6dV").convert).to eql("<C-V>")
     expect(VimGolf::Keylog.new("\x80\xfc\x04\x80\xfd\x6dV").score).to eql(1)
+
+    # Canonical Vim/Neovim mod_mask_table[] notation (#409): 0x08 = M-, 0x10 = T-
+    expect(VimGolf::Keylog.new("\x80\xfc\x08x").convert).to eql("<M-x>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x10x").convert).to eql("<T-x>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x9ex").convert).to eql("<M-T-C-S-D-x>")
+    expect(VimGolf::Keylog.new("\x80\xfc\x9ex").score).to eql(1)
+    expect(VimGolf::Keylog.new("\x80\xfc\xa4\x80\xfd\x2c").convert).to eql("<C-2-D-LeftMouse>")
   end
 
   it "should handle trailing modifier and truncated 0x80 sequences at EOF" do

@@ -6,11 +6,11 @@
 #   PROJECT_ID             (default: vimgolf-prod)
 #   REGION                 (default: us-east1)
 #   SQL_INSTANCE           (default: vimgolf-pg17)
-#   SECRET_KEY_BASE        (copy SECRET_TOKEN from Heroku to keep cookies valid)
-#   GITHUB_OAUTH_ID        (copy from Heroku)
-#   GITHUB_OAUTH_SECRET    (copy from Heroku)
-#   TWITTER_OAUTH_ID       (copy from Heroku)
-#   TWITTER_OAUTH_SECRET   (copy from Heroku)
+#   SECRET_KEY_BASE        (Rails secret_key_base for signing/encrypting cookies)
+#   GITHUB_OAUTH_ID        (GitHub OAuth App client ID)
+#   GITHUB_OAUTH_SECRET    (GitHub OAuth App client secret)
+#   TWITTER_OAUTH_ID       (Twitter/X OAuth consumer key)
+#   TWITTER_OAUTH_SECRET   (Twitter/X OAuth consumer secret)
 #   DB_PASSWORD            (password for Cloud SQL app user `vimgolf`)
 
 set -euo pipefail
@@ -24,7 +24,7 @@ SERVICE_NAME="${SERVICE_NAME:-vimgolf}"
 SA_NAME="${SA_NAME:-vimgolf-web}"
 SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 
-: "${SECRET_KEY_BASE:?Set SECRET_KEY_BASE (copy Heroku SECRET_TOKEN)}"
+: "${SECRET_KEY_BASE:?Set SECRET_KEY_BASE}"
 : "${GITHUB_OAUTH_ID:?Set GITHUB_OAUTH_ID}"
 : "${GITHUB_OAUTH_SECRET:?Set GITHUB_OAUTH_SECRET}"
 : "${TWITTER_OAUTH_ID:?Set TWITTER_OAUTH_ID}"

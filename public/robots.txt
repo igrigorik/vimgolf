@@ -4,3 +4,7 @@ Disallow: /entry/
 Disallow: /auth/
 Disallow: /login
 Disallow: /signout
+
+User-agent: SemrushBot
+User-agent: MJ12bot
+Disallow: /

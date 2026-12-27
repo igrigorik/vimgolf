@@ -1,6 +1,6 @@
 module VimGolf
   class Challenge
-    attr_reader :id, :type, :otype, :remote
+    attr_reader :id, :type, :otype, :remote, :last_error
 
     def self.path(path)
       @@path = path if path
@@ -85,6 +85,7 @@ module VimGolf
     end
 
     def upload
+      @last_error = nil
       begin
         url = URI("#{GOLFHOST}/entry.json")
         res = Net::HTTP.start(
@@ -106,6 +107,7 @@ module VimGolf
         res = JSON.parse(res.body)
 
         raise if !res.is_a? Hash
+        @last_error = res['error']
         res['status'].to_sym
       rescue Exception => e
         debug(e)

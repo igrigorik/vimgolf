@@ -73,6 +73,7 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to include("Entry cannot be empty")
     expect(challenge.reload.entries.count).to eq(0)
   end
 
@@ -90,6 +91,7 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to eq("Challenge not found")
   end
 
   it "fails with an invalid api key" do
@@ -98,6 +100,17 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to include("Invalid VimGolf API key")
+  end
+
+  it "fails with the deleted sentinel api key" do
+    sentinel = User.deleted_placeholder!
+    body = { entry: "foo", challenge_id: challenge.urlkey, apikey: sentinel.key }.to_json
+    post("/entry", params: body, headers: json_headers)
+
+    expect(response).to have_http_status(:bad_request)
+    expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to include("Invalid VimGolf API key")
   end
 
   it "fails with an empty api key" do
@@ -106,6 +119,7 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to include("Missing VimGolf API key")
   end
 
   it "fails with a missing challenge id" do
@@ -114,6 +128,7 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to eq("Missing challenge ID")
   end
 
   it "fails when you're cheating" do
@@ -122,6 +137,7 @@ describe "POST /entry" do
 
     expect(response).to have_http_status(:bad_request)
     expect(json_response[:status]).to eq("failed")
+    expect(json_response[:error]).to eq("Invalid entry payload")
   end
 
   def json_response

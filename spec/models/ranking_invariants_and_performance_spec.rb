@@ -152,5 +152,49 @@ describe "Ranking invariants, cascades, and query budgets", type: :request do
       expect(response).to have_http_status(:ok)
       expect(queries.size).to be <= 3, "Expected <= 3 SQL queries on /about, got #{queries.size}:\n#{queries.join("\n")}"
     end
+
+    it "avoids per-entry Solid Cache N+1 queries on challenge and /recent pages" do
+      orig_perform_caching = ActionController::Base.perform_caching
+      orig_cache_store = ActionController::Base.cache_store
+      ActionController::Base.perform_caching = true
+      ActionController::Base.cache_store = SolidCache::Store.new
+
+      owner = create(:user, nickname: "igrigorik")
+      c = create(:challenge, user: owner)
+      40.times do |i|
+        u = create(:user)
+        script = i.zero? ? "\x1bZZ".b : "ddZZ#{i}".b
+        c.entries.create!(user: u, script: script, score: 10 + i)
+      end
+
+      OmniAuth.config.test_mode = true
+      OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+        provider: owner.provider,
+        uid: owner.uid.to_s,
+        info: { nickname: owner.nickname, name: owner.name, image: nil }
+      )
+      post "/auth/github/callback"
+
+      cold_queries = count_sql { get challenge_path(c.urlkey) }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('<span class="entry-script">&lt;Esc&gt;</span>ZZ')
+      expect(cold_queries.size).to be <= 16,
+                                   "Expected <= 16 SQL queries on cold /challenges/:id, got #{cold_queries.size}:\n#{cold_queries.join("\n")}"
+
+      warm_queries = count_sql { get challenge_path(c.urlkey) }
+      expect(response).to have_http_status(:ok)
+      expect(warm_queries.size).to be <= 16,
+                                   "Expected <= 16 SQL queries on warm /challenges/:id, got #{warm_queries.size}:\n#{warm_queries.join("\n")}"
+
+      recent_queries = count_sql { get recent_path }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('<span class="entry-script">&lt;Esc&gt;</span>ZZ')
+      expect(recent_queries.size).to be <= 12,
+                                     "Expected <= 12 SQL queries on /recent with SolidCache, got #{recent_queries.size}:\n#{recent_queries.join("\n")}"
+    ensure
+      OmniAuth.config.test_mode = false
+      ActionController::Base.perform_caching = orig_perform_caching
+      ActionController::Base.cache_store = orig_cache_store
+    end
   end
 end

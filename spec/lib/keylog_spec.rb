@@ -103,4 +103,10 @@ describe VimGolf::Keylog do
     expect(VimGolf::Keylog.new("ZZ\x80").convert).to eql("ZZ")
     expect(VimGolf::Keylog.new("ZZ\x80").score).to eql(2)
   end
+
+  it "should map shifted function keys around S-F8 and S-F9 accurately" do
+    log = VimGolf::Keylog.new("\x80\xfd\x0c\x80\xfd\x0d\x80\xfd\x0e\x80\xfd\x0f")
+    expect(log.convert).to eql("<S-F7><S-F8><S-F9><S-F10>")
+    expect(log.score).to eql(4)
+  end
 end

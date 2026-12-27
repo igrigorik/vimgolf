@@ -23,12 +23,23 @@ class EntryController < ApplicationController
     raw_entry = params[:entry]
     apikey = params[:apikey]
     challenge_id = params[:challenge_id]
+    error = nil
 
-    if raw_entry.is_a?(String) && raw_entry.bytesize >= 2 && challenge_id.present? && apikey.present?
+    if !raw_entry.is_a?(String) || raw_entry.bytesize < 2
+      error = "Invalid entry payload"
+    elsif challenge_id.blank?
+      error = "Missing challenge ID"
+    elsif apikey.blank?
+      error = "Missing VimGolf API key — run 'vimgolf setup'"
+    else
       @challenge = Challenge.find_by_urlkey(challenge_id)
       @user = User.find_by(key: apikey.to_s)
 
-      if @challenge && @user && !@user.system_deleted_account?
+      if @challenge.nil?
+        error = "Challenge not found"
+      elsif @user.nil? || @user.system_deleted_account?
+        error = "Invalid VimGolf API key — sign in on vimgolf.com and run 'vimgolf setup'"
+      else
         script = raw_entry.b
         @entry = @challenge.entries.create(
           script: script,
@@ -36,14 +47,18 @@ class EntryController < ApplicationController
           created_at: Time.now.utc,
           user: @user
         )
-        Rails.cache.delete("global_stats") if @entry.persisted?
+        if @entry.persisted?
+          Rails.cache.delete("global_stats")
+        else
+          error = @entry.errors.full_messages.presence&.join(", ") || "Invalid entry"
+        end
       end
     end
 
     if @entry&.persisted?
       render json: { "status" => "ok" }
     else
-      render json: { "status" => "failed" }, status: :bad_request
+      render json: { "status" => "failed", "error" => error }, status: :bad_request
     end
   end
 

@@ -32,11 +32,7 @@
         </p>
 
         <% if can_view_keylog %>
-          <% cache [entry, "keylog"] do %>
-<pre style="margin-bottom:0">
-<% entry.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
-</pre>
-          <% end %>
+          <%= render_keylog(entry.keystrokes) %>
         <% else %>
           <p style="margin:0; font-size:0.9em"><em><%= link_to "Play this challenge to unlock solution", challenge_path(challenge.urlkey) %></em></p>
         <% end %>

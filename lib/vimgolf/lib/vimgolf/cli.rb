@@ -142,7 +142,7 @@ module VimGolf
           # local and uploaded scores match without altering historical DB display (#224).
           # Neovim writes `<C-C>` once (`src/nvim/input.c`), so skip normalization for nvim.
           raw_log = IO.binread(challenge.log_path)
-          normalized_log = vim_executable == "nvim" ? raw_log : raw_log.gsub("\x03\x03".b, "\x03".b)
+          normalized_log = vim_executable == "nvim" ? raw_log : raw_log.gsub(/(\x80..)|\x03(\x03)/mn, '\1\2'.b)
           IO.binwrite(challenge.log_path, normalized_log) if normalized_log != raw_log
           log = Keylog.new(normalized_log)
 
@@ -233,9 +233,16 @@ module VimGolf
     def upload?(challenge)
       VimGolf.ui.warn "Uploading to VimGolf..."
 
-      if challenge.upload == :ok
+      status = challenge.upload
+      if status == :ok
         VimGolf.ui.warn "Uploaded entry."
         VimGolf.ui.warn "View the leaderboard: #{GOLFHOST}/challenges/#{challenge.id}"
+      elsif status == :maintenance
+        VimGolf.ui.error "VimGolf is briefly in read-only maintenance mode. Please try again in a minute."
+        nil
+      elsif challenge.last_error && !challenge.last_error.empty?
+        VimGolf.ui.error "Uh oh, upload failed: #{challenge.last_error}"
+        nil
       else
         VimGolf.ui.error "Uh oh, upload failed. You're not cheating are you? :-)"
         nil

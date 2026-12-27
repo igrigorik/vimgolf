@@ -224,5 +224,26 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       expect(saved.score).to eq(4)
       expect(VimGolf::Keylog.new(saved.script).to_s).to eq("<C-V><Esc>ZZ")
     end
+
+    it "handles text/xml Accept headers without 406 while keeping XML body parsing disabled" do
+      user = create(:user, nickname: "xml_tester")
+      challenge = create(:challenge, user: user)
+      accept_headers = { "HTTP_ACCEPT" => "text/html, application/xhtml+xml, text/xml;q=0.9, */*;q=0.8" }
+
+      get "/", headers: accept_headers
+      expect(response).to have_http_status(:ok)
+
+      get challenge_path(challenge.urlkey), headers: accept_headers
+      expect(response).to have_http_status(:ok)
+
+      get profile_path(user.id, user.nickname), headers: accept_headers
+      expect(response).to have_http_status(:ok)
+
+      post "/entry",
+           params: "<entry><challenge_id>#{challenge.urlkey}</challenge_id><apikey>#{user.key}</apikey><entry>ddZZ</entry></entry>",
+           headers: { "CONTENT_TYPE" => "application/xml", "HTTP_ACCEPT" => "application/json" }
+      expect(response).to have_http_status(:bad_request)
+      expect(Entry.count).to eq(0)
+    end
   end
 end

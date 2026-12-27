@@ -12,11 +12,7 @@
           <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
         </h6>
 
-        <% cache [solution.entry, "keylog"] do %>
-<pre style="margin-bottom:0">
-<% solution.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
-</pre>
-        <% end %>
+        <%= render_keylog(solution.keystrokes) %>
 
         <% if solution.comments_count > 0 || solution.comments.loaded? %>
           <% solution.comments.each do |c| %>
@@ -166,11 +162,7 @@
           <span style="font-size:0.9em"><%= solution.created_at.strftime("%m/%d/%y @ %H:%M") %></span>
       </h6>
 
-  <% cache [solution.entry, "keylog"] do %>
-<pre style="margin-bottom:0">
-<% solution.keystrokes.each do |key| %><% if key.size > 1 %><span class="entry-script"><%= key %></span><% else %><%= key %><% end %><% end %>
-</pre>
-  <% end %>
+  <%= render_keylog(solution.keystrokes) %>
 
     <% if solution.comments_count > 0 || solution.comments.loaded? %>
       <% solution.comments.each do |c| %>

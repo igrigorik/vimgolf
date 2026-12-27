@@ -1,6 +1,20 @@
+require "cgi"
 require "digest"
 
 module ApplicationHelper
+  def render_keylog(keystrokes)
+    buf = +""
+    keystrokes.each do |key|
+      escaped = CGI.escapeHTML(key.to_s)
+      if key.size > 1
+        buf << '<span class="entry-script">' << escaped << "</span>"
+      else
+        buf << escaped
+      end
+    end
+    tag.pre(buf.html_safe, style: "margin-bottom:0")
+  end
+
   def profile_link(user)
     return "" if user.nil?
 

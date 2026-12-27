@@ -282,7 +282,9 @@ describe VimGolf do
     cases = [
       ["i\x03\x03ZZ".b, "i\x03ZZ".b, "i<C-C>ZZ", 4],
       ["i\x03\x03\x03\x03ZZ".b, "i\x03\x03ZZ".b, "i<C-C><C-C>ZZ", 5],
-      [":foo\x03ZZ".b, ":foo\x03ZZ".b, ":foo<C-C>ZZ", 7]
+      [":foo\x03ZZ".b, ":foo\x03ZZ".b, ":foo<C-C>ZZ", 7],
+      ["\x80\xfc\x03\x03ZZ".b, "\x80\xfc\x03\x03ZZ".b, "<S-C-C>ZZ", 3],
+      ["\x80\xfd\x0a\x03\x03ZZ".b, "\x80\xfd\x0a\x03ZZ".b, "<S-F5><C-C>ZZ", 4]
     ]
 
     cases.each do |raw_log, expected_upload, expected_display, expected_score|
@@ -468,6 +470,52 @@ describe VimGolf do
         expect(post_req).to have_been_requested
         expect(out).to include("Here are your keystrokes:\ni<C-C><C-C>ZZ\n")
         expect(out).to include("Your score: 5")
+      end
+    end
+  end
+
+  it "displays server error message when upload fails with an error reason" do
+    Dir.mktmpdir('vimgolf_upload_err_') do |tmpdir|
+      ClimateControl.modify HOME: tmpdir do
+        FileUtils.mkdir_p(File.join(tmpdir, '.vimgolf'))
+        File.write(
+          File.join(tmpdir, '.vimgolf', 'config.yaml'),
+          "---\nkey: abcdefghijklmnopqrstuvwxyz012345\n"
+        )
+        VimGolf::CLI.initialize_ui
+        stub_const('VimGolf::CLI::GOLFVIM', "#{RbConfig.ruby} #{MOCK_VIM}")
+
+        stub_request(:get, "#{VimGolf::GOLFHOST}/challenges/8v90deadbeef000012345678.json")
+          .to_return(
+            status: 200,
+            headers: { content_type: 'application/json' },
+            body: {
+              in: { 'data' => "nye  says 001\n", 'type' => 'txt' },
+              out: { 'data' => "Bill nye  says 010test\n", 'type' => 'txt' },
+              client: Vimgolf::VERSION
+            }.to_json
+          )
+        post_req = stub_request(:post, "#{VimGolf::GOLFHOST}/entry.json")
+                   .to_return(
+                     status: 400,
+                     headers: { content_type: 'application/json' },
+                     body: {
+                       status: 'failed',
+                       error: "Invalid VimGolf API key — sign in on vimgolf.com and run 'vimgolf setup'"
+                     }.to_json
+                   )
+
+        expect(VimGolf.ui).to receive(:ask_question)
+          .with('Choice> ', type: :warn, choices: [:w, :x, :retry, :quit])
+          .and_return(:x, :quit)
+
+        out = capture_stdout and_stderr: true do
+          VimGolf::CLI.start(['put', '8v90deadbeef000012345678'])
+        end
+
+        expect(post_req).to have_been_requested
+        expect(out).to include("Uh oh, upload failed: Invalid VimGolf API key")
+        expect(out).not_to include("You're not cheating are you?")
       end
     end
   end

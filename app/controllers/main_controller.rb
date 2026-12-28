@@ -1,5 +1,11 @@
 class MainController < ApplicationController
   def index
+    if (request.get? || request.head?) && current_user.nil? && flash.empty?
+      request.session_options[:skip] = true
+      @skip_csrf_meta_tags = true
+      expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+    end
+
     per_page = 50
     page = param_page
     @sort = Challenge::SORTS.include?(params[:sort]) ? params[:sort] : "newest"

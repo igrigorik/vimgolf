@@ -18,7 +18,10 @@ module Vimgolf
 
     # Ignore non-autoloadable directories under lib/, including the CLI gem
     # (which defines VimGolf::* and is loaded via Bundler path gem).
-    config.autoload_lib(ignore: %w[assets tasks vimgolf])
+    config.autoload_lib(ignore: %w[assets tasks vimgolf bot_rate_limiter.rb])
+
+    require_relative "../lib/bot_rate_limiter"
+    config.middleware.use BotRateLimiter
 
     config.encoding = "utf-8"
 

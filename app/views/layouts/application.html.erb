@@ -14,7 +14,7 @@
 
   <%= auto_discovery_link_tag(:rss, feed_url(format: :rss), title: "Latest VimGolf challenges") %>
 
-  <%= csrf_meta_tags %>
+  <%= csrf_meta_tags unless @skip_csrf_meta_tags %>
 </head>
 
 <body>

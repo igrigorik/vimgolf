@@ -39,7 +39,7 @@
       </div>
     <% end %>
 
-    <% if @leaderboard.empty? %>
+    <% if @show_challenge.users_count.zero? %>
         <h5>No competitors yet.. <em>be the first!</em></h5>
 
     <% else %>

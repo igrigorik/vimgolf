@@ -125,24 +125,14 @@
 
                 <% if current_user %>
                   <p class="duplicate-actions-link">
-                    <a href="#" onclick="toggle('comments-<%= dup.id %>'); return false">
+                    <a href="#"
+                       data-toggle-duplicate-actions="<%= dup.id %>"
+                       data-comment-url="<%= comment_entry_path(submissions.challenge_id, dup.id) %>"
+                       <% if submissions.player_can_delete?(dup) %>data-delete-url="<%= delete_entry_path(submissions.challenge_id, dup.id) %>"<% end %>>
                       Comment<% if submissions.player_can_edit?(dup) %> / Edit<% end %>
                     </a>
                   </p>
-                  <div id="comments-<%= dup.id %>" class="comments">
-                    <%= form_with scope: :comment, url: comment_entry_path(submissions.challenge_id, dup.id), local: true do |f| %>
-                      <%= f.text_area :text, rows: 2, class: :text, style: "width:98%" %><br/>
-                      <div class="comments-actions">
-                        <%= f.submit "Comment", class: "action comment-button" %>
-                      </div>
-                    <% end %>
-
-                    <% if submissions.player_can_delete?(dup) %>
-                      <div class="comments-actions" style="justify-content:flex-end">
-                        <%= button_to "Delete Entry", delete_entry_path(submissions.challenge_id, dup.id), method: :delete, form_class: "inline-form", class: "action delete" %>
-                      </div>
-                    <% end %>
-                  </div>
+                  <div id="comments-<%= dup.id %>" class="comments"></div>
                 <% end %>
               </div>
             <% end %>

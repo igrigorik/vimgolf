@@ -39,4 +39,40 @@ feature "Duplicate solution drawer interactions (#385)", js: true do
     expect(page).to have_css("#dups-#{pioneer.id}", visible: true)
     expect(page).to have_css(".duplicate-row[data-entry-id='#{dup.id}']", visible: true)
   end
+
+  scenario "signed-in owner lazily opens actions to comment on and delete a collapsed duplicate" do
+    OmniAuth.config.test_mode = true
+    OmniAuth.config.mock_auth[:github] = OmniAuth::AuthHash.new(
+      provider: owner.provider,
+      uid: owner.uid.to_s,
+      info: { nickname: owner.nickname, name: owner.name, image: nil }
+    )
+
+    orig_fp = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    begin
+      visit "/login"
+      click_button "Login via GitHub"
+      visit challenge_path(challenge.urlkey)
+
+      click_link "show all"
+      within(".duplicate-row[data-entry-id='#{dup.id}']") do
+        click_link "Comment / Edit"
+        fill_in "comment[text]", with: "lazy drawer comment"
+        click_button "Comment"
+      end
+
+      click_link "show all"
+      expect(page).to have_text("lazy drawer comment")
+      within(".duplicate-row[data-entry-id='#{dup.id}']") do
+        click_link "Comment / Edit"
+        click_button "Delete Entry"
+      end
+
+      expect(Entry.exists?(dup.id)).to be false
+    ensure
+      ActionController::Base.allow_forgery_protection = orig_fp
+      OmniAuth.config.test_mode = false
+    end
+  end
 end

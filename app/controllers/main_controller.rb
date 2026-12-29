@@ -1,31 +1,37 @@
 class MainController < ApplicationController
   def index
-    if (request.get? || request.head?) && current_user.nil? && flash.empty?
-      request.session_options[:skip] = true
-      @skip_csrf_meta_tags = true
-      expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+    respond_to do |format|
+      format.html do
+        if (request.get? || request.head?) && current_user.nil? && flash.empty?
+          request.session_options[:skip] = true
+          @skip_csrf_meta_tags = true
+          expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
+        end
+
+        per_page = 50
+        page = param_page
+        @sort = Challenge::SORTS.include?(params[:sort]) ? params[:sort] : "newest"
+
+        @stats = Rails.cache.fetch("global_stats", expires_in: 5.minutes) do
+          {
+            users: User.count,
+            challenges: Challenge.count,
+            entries: Entry.count
+          }
+        end
+
+        scope = Challenge.sorted_for_listing(@sort)
+        @challenges = scope.limit(per_page).offset((page - 1) * per_page).to_a
+        total_count = %w[easiest hardest].include?(@sort) ? scope.except(:select, :order).count : @stats[:challenges]
+
+        @paginatable_array = Kaminari
+                             .paginate_array([], total_count: total_count)
+                             .page(page)
+                             .per(per_page)
+      end
+
+      format.any { head :not_acceptable }
     end
-
-    per_page = 50
-    page = param_page
-    @sort = Challenge::SORTS.include?(params[:sort]) ? params[:sort] : "newest"
-
-    @stats = Rails.cache.fetch("global_stats", expires_in: 5.minutes) do
-      {
-        users: User.count,
-        challenges: Challenge.count,
-        entries: Entry.count
-      }
-    end
-
-    scope = Challenge.sorted_for_listing(@sort)
-    @challenges = scope.limit(per_page).offset((page - 1) * per_page).to_a
-    total_count = %w[easiest hardest].include?(@sort) ? scope.except(:select, :order).count : @stats[:challenges]
-
-    @paginatable_array = Kaminari
-                         .paginate_array([], total_count: total_count)
-                         .page(page)
-                         .per(per_page)
   end
 
   def feed

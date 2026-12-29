@@ -59,6 +59,13 @@ class ChallengesController < ApplicationController
     return redirect_to root_path if challenge.nil?
 
     respond_to do |format|
+      format.html do
+        @show_challenge = challenge
+        @player_standing = challenge.player_standing(current_user)
+        @submissions = Challenge::Solutions.new(challenge, current_user, params[:submissions_page])
+        @leaderboard = Challenge::Leaderboard.new(challenge, params[:leaderboard_page])
+      end
+
       format.json do
         request.session_options[:skip] = true
         expires_in 1.minute, public: true, "s-maxage" => 5.minutes.to_i
@@ -67,12 +74,7 @@ class ChallengesController < ApplicationController
         end
       end
 
-      format.html do
-        @show_challenge = challenge
-        @player_standing = challenge.player_standing(current_user)
-        @submissions = Challenge::Solutions.new(challenge, current_user, params[:submissions_page])
-        @leaderboard = Challenge::Leaderboard.new(challenge, params[:leaderboard_page])
-      end
+      format.any { head :not_acceptable }
     end
   end
 

@@ -183,8 +183,9 @@ describe "Ranking invariants, cascades, and query budgets", type: :request do
 
       warm_queries = count_sql { get challenge_path(c.urlkey) }
       expect(response).to have_http_status(:ok)
-      expect(warm_queries.size).to be <= 16,
-                                   "Expected <= 16 SQL queries on warm /challenges/:id, got #{warm_queries.size}:\n#{warm_queries.join("\n")}"
+      expect(warm_queries.size).to be <= 14,
+                                   "Expected <= 14 SQL queries on warm /challenges/:id, got #{warm_queries.size}:\n#{warm_queries.join("\n")}"
+      expect(warm_queries.any? { |q| q.include?("OFFSET") }).to be false
 
       recent_queries = count_sql { get recent_path }
       expect(response).to have_http_status(:ok)

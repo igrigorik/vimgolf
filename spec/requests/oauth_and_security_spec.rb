@@ -245,5 +245,63 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       expect(response).to have_http_status(:bad_request)
       expect(Entry.count).to eq(0)
     end
+
+    it "returns 406 without UnknownFormat exceptions for unsupported Accept headers and prefers HTML for */*" do
+      challenge = create(:challenge)
+      exceptions = []
+      sub = ActiveSupport::Notifications.subscribe("process_action.action_controller") do |*, payload|
+        exceptions << payload[:exception] if payload[:exception]
+      end
+
+      begin
+        get challenge_path(challenge.urlkey), headers: { "HTTP_ACCEPT" => "text/markdown" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get challenge_path(challenge.urlkey), headers: { "HTTP_ACCEPT" => "application/activity+json" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get "/", headers: { "HTTP_ACCEPT" => "application/json" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get challenge_path(challenge.urlkey), headers: { "HTTP_ACCEPT" => "*/*" }
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("text/html")
+
+        get challenge_path(challenge.urlkey), headers: { "HTTP_ACCEPT" => "application/json" }
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("application/json")
+      ensure
+        ActiveSupport::Notifications.unsubscribe(sub)
+      end
+
+      expect(exceptions).to be_empty
+    end
+
+    it "returns 404 without querying users for non-numeric two-segment paths" do
+      user = create(:user, nickname: "valid_user")
+      queries = []
+      sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        queries << payload[:sql] unless payload[:name] == "SCHEMA"
+      end
+
+      begin
+        %w[
+          /javascripts/application.js
+          /config/secrets.yml
+          /api/health
+          /swagger/index.html
+        ].each do |path|
+          get path
+          expect(response).to have_http_status(:not_found)
+        end
+      ensure
+        ActiveSupport::Notifications.unsubscribe(sub)
+      end
+
+      expect(queries).to be_empty
+
+      get profile_path(user.id, user.nickname)
+      expect(response).to have_http_status(:ok)
+    end
   end
 end

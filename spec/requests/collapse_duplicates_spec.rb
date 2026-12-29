@@ -64,6 +64,10 @@ describe "Collapsing duplicate answers (#385)", type: :request do
     drawer_section = response.body.split(%(id="dups-#{@pioneer.id}")).last
     expect(drawer_section).to include(%(data-entry-id="#{@dup1.id}"))
     expect(drawer_section).not_to include(%(data-entry-id="#{@dup2.id}"))
+    expect(drawer_section).to include(%(data-toggle-duplicate-actions="#{@dup1.id}"))
+    expect(drawer_section).to include(%(data-comment-url="#{comment_entry_path(challenge.urlkey, @dup1.id)}"))
+    expect(drawer_section).not_to include("<form")
+    expect(drawer_section).not_to include("authenticity_token")
   end
 
   it "omits redundant show all link when viewer owns the only duplicate" do

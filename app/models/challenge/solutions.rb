@@ -37,10 +37,19 @@ class Challenge
       slice = grouped_index.slice((page - 1) * PER_PAGE, PER_PAGE) || []
       return @page_groups = [] if slice.empty?
 
-      entry_ids = slice.flat_map { |group| group.map(&:first) }
-      loaded = Entry.where(id: entry_ids)
+      pioneer_ids = slice.map { |group| group.first.first }
+      dup_ids = slice.flat_map { |group| group[1..].map(&:first) }
+      loaded = Entry.where(id: pioneer_ids)
                     .preload(:user, comments: :user)
                     .index_by(&:id)
+      if dup_ids.any?
+        loaded.merge!(
+          Entry.where(id: dup_ids)
+               .select(:id, :challenge_id, :user_id, :score, :best, :comments_count, :created_at, :updated_at)
+               .preload(:user, comments: :user)
+               .index_by(&:id)
+        )
+      end
 
       @page_groups = slice.filter_map do |group|
         ranked = group.filter_map do |entry_id, position|
@@ -130,6 +139,41 @@ class Challenge
       return @grouped_index if defined?(@grouped_index)
       return @grouped_index = [] if visible_score.nil?
 
+      @grouped_index = if Entry.connection.adapter_name == "PostgreSQL"
+                         grouped_index_pg
+                       else
+                         grouped_index_ruby
+                       end
+    end
+
+    def grouped_index_pg
+      sql = Challenge.sanitize_sql_array([<<~SQL.squish, challenge.id, visible_score])
+        SELECT id,
+               MIN(id) OVER (PARTITION BY score, sha256(script)) AS group_key
+        FROM entries
+        WHERE challenge_id = ? AND best = TRUE AND score >= ?
+        ORDER BY score ASC, created_at ASC, id ASC
+      SQL
+      rows = Entry.connection.select_rows(sql)
+      base_pos = count_remaining + 1
+      groups_by_key = {}
+      ordered_groups = []
+
+      rows.each_with_index do |(entry_id, group_key), index|
+        item = [entry_id.to_i, base_pos + index]
+        if (group = groups_by_key[group_key])
+          group << item
+        else
+          group = [item]
+          groups_by_key[group_key] = group
+          ordered_groups << group
+        end
+      end
+
+      ordered_groups
+    end
+
+    def grouped_index_ruby
       rows = challenge.displayed_solutions(visible_score)
                       .select(:id, :score, :script)
                       .to_a
@@ -149,7 +193,7 @@ class Challenge
         end
       end
 
-      @grouped_index = ordered_groups
+      ordered_groups
     end
   end
 end

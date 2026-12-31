@@ -247,7 +247,8 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
     end
 
     it "returns 406 without UnknownFormat exceptions for unsupported Accept headers and prefers HTML for */*" do
-      challenge = create(:challenge)
+      user = create(:user, nickname: "format_tester")
+      challenge = create(:challenge, user: user)
       exceptions = []
       sub = ActiveSupport::Notifications.subscribe("process_action.action_controller") do |*, payload|
         exceptions << payload[:exception] if payload[:exception]
@@ -263,7 +264,33 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
         get "/", headers: { "HTTP_ACCEPT" => "application/json" }
         expect(response).to have_http_status(:not_acceptable)
 
+        get profile_path(user.id, user.nickname), headers: { "HTTP_ACCEPT" => "text/markdown" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get user_challenge_path(challenge.urlkey, user.nickname), headers: { "HTTP_ACCEPT" => "text/markdown" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get "/challenges", headers: { "HTTP_ACCEPT" => "text/markdown" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get "/about", headers: { "HTTP_ACCEPT" => "application/json" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get "/recent", headers: { "HTTP_ACCEPT" => "application/json" }
+        expect(response).to have_http_status(:not_acceptable)
+
+        get "/feed.json"
+        expect(response).to have_http_status(:not_acceptable)
+
         get challenge_path(challenge.urlkey), headers: { "HTTP_ACCEPT" => "*/*" }
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("text/html")
+
+        get profile_path(user.id, user.nickname), headers: { "HTTP_ACCEPT" => "*/*" }
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("text/html")
+
+        get user_challenge_path(challenge.urlkey, user.nickname), headers: { "HTTP_ACCEPT" => "*/*" }
         expect(response).to have_http_status(:ok)
         expect(response.media_type).to eq("text/html")
 
@@ -277,7 +304,7 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       expect(exceptions).to be_empty
     end
 
-    it "returns 404 without querying users for non-numeric two-segment paths" do
+    it "returns 404 without querying users for non-numeric two-segment paths and legacy assets" do
       user = create(:user, nickname: "valid_user")
       queries = []
       sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
@@ -287,6 +314,10 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
       begin
         %w[
           /javascripts/application.js
+          /javascripts/application.js.map
+          /assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js
+          /assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js.map
+          /assets/vim_golf_logo-b6604c97f67ed10c1cc5fd8badf7d8fd4fccdd906537c9b898ea528ce48adf88.png
           /config/secrets.yml
           /api/health
           /swagger/index.html
@@ -294,6 +325,15 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
           get path
           expect(response).to have_http_status(:not_found)
         end
+
+        expect(response.headers["Cache-Control"]).to be_nil
+        get "/javascripts/application.js"
+        expect(response).to have_http_status(:not_found)
+        expect(response.headers["Cache-Control"]).to include("public", "max-age=86400")
+
+        get "/assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js.map"
+        expect(response).to have_http_status(:not_found)
+        expect(response.headers["Cache-Control"]).to include("public", "max-age=86400")
       ensure
         ActiveSupport::Notifications.unsubscribe(sub)
       end

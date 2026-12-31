@@ -23,5 +23,13 @@ Rails.application.routes.draw do
   delete "/account", to: "users#destroy", as: :delete_account
   get "/:id/:username", to: "users#show", as: :profile, constraints: { id: /\d+/, username: /[^\/]+/ }
 
+  legacy_not_found = ->(_env) { [404, { "content-type" => "text/plain", "cache-control" => "public, max-age=86400" }, ["Not Found\n"]] }
+  match "/javascripts/*path", to: legacy_not_found, via: [:get, :head], format: false
+  match "/assets/*path",
+        to: legacy_not_found,
+        via: [:get, :head],
+        format: false,
+        constraints: ->(req) { req.path.end_with?(".map") || req.path.match?(/-[0-9a-f]{64}\.[^\/]+\z/) }
+
   root to: "main#index"
 end

@@ -331,9 +331,20 @@ describe "OAuth, security, wire compatibility, and cutover safeguards", type: :r
         expect(response).to have_http_status(:not_found)
         expect(response.headers["Cache-Control"]).to include("public", "max-age=86400")
 
-        get "/assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js.map"
-        expect(response).to have_http_status(:not_found)
-        expect(response.headers["Cache-Control"]).to include("public", "max-age=86400")
+        # In test mode Propshaft::Server intercepts /assets/* before the router; in production it is disabled
+        # and nonexistent legacy assets fall through to the routes.rb short-circuit.
+        %w[
+          /assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js
+          /assets/application-7941238973273d25b4187dcef435ea60c803cc1a3a1c475bbfa0615de205ce1e.js.map
+          /assets/vim_golf_logo-b6604c97f67ed10c1cc5fd8badf7d8fd4fccdd906537c9b898ea528ce48adf88.png
+        ].each do |path|
+          status, headers, _body = Rails.application.routes.call(Rack::MockRequest.env_for(path))
+          expect(status).to eq(404)
+          expect(headers["cache-control"]).to include("public", "max-age=86400")
+        end
+
+        _status, headers, _body = Rails.application.routes.call(Rack::MockRequest.env_for("/assets/application-a512b002.js"))
+        expect(headers["x-cascade"]).to eq("pass")
       ensure
         ActiveSupport::Notifications.unsubscribe(sub)
       end

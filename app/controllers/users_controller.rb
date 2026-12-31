@@ -3,21 +3,29 @@ class UsersController < ApplicationController
   before_action :login, only: [:regenerate_key, :destroy]
 
   def show
-    user = User.find_by(id: params[:id], nickname: params[:username]) ||
-           (User.find_by(id: params[:id])&.then { |u| u if u.nickname.casecmp?(params[:username].to_s) })
-    return redirect_to root_path unless user
+    respond_to do |format|
+      format.html do
+        user = User.find_by(id: params[:id], nickname: params[:username]) ||
+               (User.find_by(id: params[:id])&.then { |u| u if u.nickname.casecmp?(params[:username].to_s) })
+        if user.nil?
+          redirect_to root_path
+        else
+          page = [(params[:page] || 1).to_i, 1].max
+          per_page = User::PROFILE_PER_PAGE
 
-    page = [(params[:page] || 1).to_i, 1].max
-    per_page = User::PROFILE_PER_PAGE
+          @player = user
+          @played_count = user.played_challenges_count
+          @tried_challenges = user.played_challenges(page: page, per_page: per_page)
+          @contributed = user.challenges.for_listing.to_a
+          @played_pagination = Kaminari
+                               .paginate_array([], total_count: @played_count)
+                               .page(page)
+                               .per(per_page)
+        end
+      end
 
-    @player = user
-    @played_count = user.played_challenges_count
-    @tried_challenges = user.played_challenges(page: page, per_page: per_page)
-    @contributed = user.challenges.for_listing.to_a
-    @played_pagination = Kaminari
-                         .paginate_array([], total_count: @played_count)
-                         .page(page)
-                         .per(per_page)
+      format.any { head :not_acceptable }
+    end
   end
 
   def regenerate_key

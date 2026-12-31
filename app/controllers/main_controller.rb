@@ -43,34 +43,44 @@ class MainController < ApplicationController
     if stale?(etag: @challenges, last_modified: last_modified, public: true)
       respond_to do |format|
         format.rss { render layout: false }
+        format.any { head :not_acceptable }
       end
     end
   end
 
   def about
-    @moderators = User.moderators.to_a
+    respond_to do |format|
+      format.html { @moderators = User.moderators.to_a }
+      format.any { head :not_acceptable }
+    end
   end
 
   def recent
-    @filter = params[:filter] == "top" ? "top" : "all"
+    respond_to do |format|
+      format.html do
+        @filter = params[:filter] == "top" ? "top" : "all"
 
-    scope = Entry.where(best: true)
-    scope = scope.joins(:challenge).where("entries.score <= challenges.best_score") if @filter == "top"
+        scope = Entry.where(best: true)
+        scope = scope.joins(:challenge).where("entries.score <= challenges.best_score") if @filter == "top"
 
-    @entries = scope.order(created_at: :desc, id: :desc).limit(50).to_a
-    if @entries.any?
-      ActiveRecord::Associations::Preloader.new(
-        records: @entries,
-        associations: :user
-      ).call
-      ActiveRecord::Associations::Preloader.new(
-        records: @entries,
-        associations: :challenge,
-        scope: Challenge.select(Challenge::LIST_COLUMNS)
-      ).call
+        @entries = scope.order(created_at: :desc, id: :desc).limit(50).to_a
+        if @entries.any?
+          ActiveRecord::Associations::Preloader.new(
+            records: @entries,
+            associations: :user
+          ).call
+          ActiveRecord::Associations::Preloader.new(
+            records: @entries,
+            associations: :challenge,
+            scope: Challenge.select(Challenge::LIST_COLUMNS)
+          ).call
+        end
+
+        @visible_thresholds = compute_visible_thresholds(@entries)
+      end
+
+      format.any { head :not_acceptable }
     end
-
-    @visible_thresholds = compute_visible_thresholds(@entries)
   end
 
   def oauth

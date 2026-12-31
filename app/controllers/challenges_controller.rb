@@ -19,6 +19,7 @@ class ChallengesController < ApplicationController
       end
 
       format.html { redirect_to root_path }
+      format.any { head :not_acceptable }
     end
   end
 
@@ -79,14 +80,20 @@ class ChallengesController < ApplicationController
   end
 
   def user
-    challenge = Challenge.find_by_urlkey(params[:id])
-    return redirect_to root_path if challenge.nil?
+    respond_to do |format|
+      format.html do
+        challenge = Challenge.find_by_urlkey(params[:id])
+        player = challenge && User.find_by_username(params[:username])
+        if player.nil?
+          redirect_to root_path
+        else
+          @show_challenge = challenge
+          @submissions = Challenge::PlayerSolutions.new(challenge, current_user, player)
+        end
+      end
 
-    player = User.find_by_username(params[:username])
-    return redirect_to root_path if player.nil?
-
-    @show_challenge = challenge
-    @submissions = Challenge::PlayerSolutions.new(challenge, current_user, player)
+      format.any { head :not_acceptable }
+    end
   end
 
   private

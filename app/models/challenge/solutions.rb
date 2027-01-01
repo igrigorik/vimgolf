@@ -133,67 +133,37 @@ class Challenge
 
     private
 
-    # Group unlocked best=true entries by [score, script bytes] before pagination
-    # so identical solutions do not repeat across pages while keeping exact ranks.
+    # Group unlocked best=true entries by [score, stored script_sha256] in index
+    # order so PostgreSQL satisfies the read via index-only scan without hashing
+    # or sorting script blobs, and identical solutions stay collapsed across pages.
     def grouped_index
       return @grouped_index if defined?(@grouped_index)
       return @grouped_index = [] if visible_score.nil?
 
-      @grouped_index = if Entry.connection.adapter_name == "PostgreSQL"
-                         grouped_index_pg
-                       else
-                         grouped_index_ruby
-                       end
-    end
-
-    def grouped_index_pg
-      sql = Challenge.sanitize_sql_array([<<~SQL.squish, challenge.id, visible_score])
-        SELECT id,
-               MIN(id) OVER (PARTITION BY score, sha256(script)) AS group_key
-        FROM entries
-        WHERE challenge_id = ? AND best = TRUE AND score >= ?
-        ORDER BY score ASC, created_at ASC, id ASC
-      SQL
-      rows = Entry.connection.select_rows(sql)
-      base_pos = count_remaining + 1
-      groups_by_key = {}
-      ordered_groups = []
-
-      rows.each_with_index do |(entry_id, group_key), index|
-        item = [entry_id.to_i, base_pos + index]
-        if (group = groups_by_key[group_key])
-          group << item
-        else
-          group = [item]
-          groups_by_key[group_key] = group
-          ordered_groups << group
-        end
-      end
-
-      ordered_groups
-    end
-
-    def grouped_index_ruby
       rows = challenge.displayed_solutions(visible_score)
-                      .select(:id, :score, :script)
-                      .to_a
+                      .pluck(:id, :score, :script_sha256)
       base_pos = count_remaining + 1
-      groups_by_key = {}
+      current_score = nil
+      groups_by_digest = {}
       ordered_groups = []
 
-      rows.each_with_index do |row, index|
-        key = [row.score, row.script.to_s.b]
-        item = [row.id, base_pos + index]
-        if (group = groups_by_key[key])
+      rows.each_with_index do |(entry_id, score, digest), index|
+        if score != current_score
+          current_score = score
+          groups_by_digest = {}
+        end
+
+        item = [entry_id, base_pos + index]
+        if (group = groups_by_digest[digest])
           group << item
         else
           group = [item]
-          groups_by_key[key] = group
+          groups_by_digest[digest] = group
           ordered_groups << group
         end
       end
 
-      ordered_groups
+      @grouped_index = ordered_groups
     end
   end
 end

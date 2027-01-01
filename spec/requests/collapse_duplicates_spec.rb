@@ -82,4 +82,27 @@ describe "Collapsing duplicate answers (#385)", type: :request do
     expect(response.body).not_to include("show all")
     expect(response.body).not_to include("duplicates-drawer")
   end
+
+  it "stores raw binary script_sha256 on create and refreshes it when script changes" do
+    entry = create(:entry, challenge: challenge, user: create(:user), script: "\x1bZZ".b, score: 3)
+    expect(entry.reload.script_sha256).to eq(Digest::SHA256.digest("\x1bZZ".b))
+
+    entry.update!(script: "ddZZ")
+    expect(entry.reload.script_sha256).to eq(Digest::SHA256.digest("ddZZ".b))
+  end
+
+  it "keeps identical scripts at different scores and distinct scripts at the same score in separate groups" do
+    same_score_diff_script = create(:entry, challenge: challenge, user: create(:user), script: "xxZZ", score: 4, created_at: Time.utc(2020, 1, 4))
+    diff_score_same_script = create(:entry, challenge: challenge, user: create(:user), script: "ddZZ", score: 5, created_at: Time.utc(2020, 1, 5))
+    challenge.reload
+
+    solutions = Challenge::Solutions.new(challenge, owner)
+    groups = solutions.page_groups.map { |g| [g.pioneer.id, g.duplicates.map(&:id)] }
+
+    expect(groups).to eq([
+      [@pioneer.id, [@dup1.id, @dup2.id]],
+      [same_score_diff_script.id, []],
+      [diff_score_same_script.id, []]
+    ])
+  end
 end

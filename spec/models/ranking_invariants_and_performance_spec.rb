@@ -186,6 +186,8 @@ describe "Ranking invariants, cascades, and query budgets", type: :request do
       expect(warm_queries.size).to be <= 14,
                                    "Expected <= 14 SQL queries on warm /challenges/:id, got #{warm_queries.size}:\n#{warm_queries.join("\n")}"
       expect(warm_queries.any? { |q| q.include?("OFFSET") }).to be false
+      expect(warm_queries.any? { |q| q.include?("script_sha256") }).to be true
+      expect(warm_queries.none? { |q| q.include?("sha256(") }).to be true
 
       recent_queries = count_sql { get recent_path }
       expect(response).to have_http_status(:ok)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_000001) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -54,7 +54,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000001) do
     t.datetime "updated_at", null: false
     t.boolean "best", default: false, null: false
     t.integer "comments_count", default: 0, null: false
-    t.index ["challenge_id", "score", "created_at", "id"], name: "index_entries_best_leaderboard", where: "(best = true)"
+    t.binary "script_sha256", null: false
+    t.index ["challenge_id", "score", "created_at", "id", "script_sha256"], name: "index_entries_best_leaderboard", where: "(best = true)"
     t.index ["challenge_id", "user_id", "score", "created_at", "id"], name: "index_entries_challenge_user_ranking"
     t.index ["created_at", "id"], name: "index_entries_best_recent", where: "(best = true)"
     t.index ["user_id", "challenge_id"], name: "index_entries_best_user_challenge", unique: true, where: "(best = true)"
